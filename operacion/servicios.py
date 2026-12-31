@@ -74,7 +74,7 @@ def proponer_rutas(ids: Iterable[str], actor: User) -> tuple[list[Ruta], dict[st
         [s.a_planificar() for s in solicitudes], vehiculos)
     with transaction.atomic():
         vigentes = {str(s.id): s for s in Solicitud.objects.select_for_update().filter(
-            pk__in=ids, estado=Solicitud.Estado.PENDIENTE)}
+            pk__in=ids, estado=Solicitud.Estado.PENDIENTE).order_by("pk")}  # mismo orden que al unir: sin interbloqueos
         if len(vigentes) != len(ids):
             raise ErrorDeNegocio("Otra persona planificó alguna de estas solicitudes. Actualiza la bandeja.")
         rutas = []
@@ -185,6 +185,8 @@ def ruta_de(ruta_id: int, responsable: User) -> Ruta:
 def iniciar(ruta_id: int, actor: User) -> Ruta:
     ruta_de(ruta_id, actor)
     ruta = _bloquear(ruta_id, Ruta.Estado.APROBADA)
+    if ruta.responsable_id != actor.pk:  # la oficina la reasignó mientras tanto
+        raise ErrorDeNegocio("La orden quedó a cargo de otra persona.")
     ruta.estado = Ruta.Estado.EN_CURSO
     ruta.save(update_fields=["estado"])
     Evento.objects.create(actor=actor, accion="ruta_iniciada", ruta=ruta)

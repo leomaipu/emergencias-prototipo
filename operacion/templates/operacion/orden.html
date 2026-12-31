@@ -32,7 +32,7 @@
 <section class="no-imprimir cambios"><h2 class="sub">Cambios antes de salir</h2>
 <details><summary>Cambiar responsable o vehículo</summary>
 <form method="post" action="{% url 'cambiar_cuadrilla' ruta.pk %}" class="aprobar">{% csrf_token %}
-  <div class="campo"><label for="responsable">Responsable en terreno</label><select id="responsable" name="responsable" required>{% for u in equipo %}<option value="{{ u.pk }}"{% if u.pk == ruta.responsable_id %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="responsable">Responsable en terreno</label><select id="responsable" name="responsable" required><option value="">Elige a una persona</option>{% for u in equipo %}<option value="{{ u.pk }}"{% if u.pk == ruta.responsable_id %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
   <div class="campo"><label for="vehiculo">Vehículo</label><select id="vehiculo" name="vehiculo" required><option value="">Elige el vehículo</option>{% for v in vehiculos %}<option value="{{ v.pk }}"{% if v.pk == ruta.vehiculo_id %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
   <button>Guardar cambio</button></form></details>
 <details><summary>Cancelar la orden</summary>

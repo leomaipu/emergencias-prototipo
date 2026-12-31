@@ -51,7 +51,8 @@ def fuente(servidor, credencial=None, capa=CAPA):
 
 def test_lee_paginas_y_no_pone_la_credencial_en_la_url():
     servidor = Servidor({"features": [fila("1")], "exceededTransferLimit": True}, {"features": [fila("2")]})
-    leidas, dudosas = fuente(servidor).leer()
+    lectura = fuente(servidor).leer()
+    leidas, dudosas = lectura.solicitudes, lectura.dudosas
     assert [s.id for s in leidas] == ["id-1", "id-2"] and dudosas == 0
     assert leidas[0].telefono == "+56912345678" and leidas[0].riesgos.agua_dentro
     assert servidor.pedidos[1][1]["resultOffset"] == "1"
@@ -98,7 +99,9 @@ def test_traduce_lo_que_escriben_las_personas():
     filas = [fila("1", x=0, y=0), fila("2", x="NaN"), fila("3", cuando=ms(AHORA + timedelta(days=300)), agua=None),
              fila("4", tipo="poda"), fila("8", cuando=ms(AHORA - timedelta(days=2)), fono="123"), *malas]
     filas.append({**fila("9"), "geometry": None})
-    leidas, dudosas = fuente(Servidor({"features": filas})).leer()
+    lectura = fuente(Servidor({"features": filas})).leer()
+    leidas, dudosas = lectura.solicitudes, lectura.dudosas
+    assert lectura.otras == 1
     por_id = {s.id: s for s in leidas}
     assert set(por_id) == {"id-1", "id-2", "id-3", "id-8", "id-9"} and dudosas == 3
     assert por_id["id-1"].punto is por_id["id-2"].punto is por_id["id-9"].punto is None
@@ -130,7 +133,7 @@ def importa(db, settings, monkeypatch):
 
 
 def test_importar_dos_veces_no_duplica_y_actualiza_solo_pendientes(importa):
-    primera = importa({"features": [fila("1"), fila("2"), fila("3", cuando=ms(datetime(2026, 1, 1, tzinfo=UTC)))]})
+    primera = importa({"features": [fila("1"), fila("2"), fila("3", creado=ms(datetime(2026, 1, 1, tzinfo=UTC)))]})
     assert primera.estado == "completa"
     assert {k: primera.resultado[0][k] for k in ("nuevas", "anteriores", "dudosas")} == {
         "nuevas": 2, "anteriores": 1, "dudosas": 0}
@@ -163,9 +166,8 @@ def test_una_a_la_vez_y_se_recupera_de_un_corte(importa, monkeypatch):
     Importacion.objects.filter(pk=previa.pk).update(iniciada=timezone.now() - timedelta(hours=1))
     assert importa({"features": []}).estado == "completa"
     monkeypatch.setattr(importacion, "_guardar", lambda *_: 1 / 0)
-    with pytest.raises(ZeroDivisionError):
-        importa({"features": [fila()]})
-    assert Importacion.objects.first().estado == "fallida"
+    fallida = importa({"features": [fila()]})
+    assert fallida.estado == "fallida" and "ZeroDivisionError" in fallida.resultado[0]["falla"]
 
 
 def test_boton_solo_si_esta_configurado(client, gestion, importa, monkeypatch, settings):
@@ -174,7 +176,7 @@ def test_boton_solo_si_esta_configurado(client, gestion, importa, monkeypatch, s
     monkeypatch.setattr(importacion, "_fuentes", lambda: [
         fuente(Servidor({"features": [fila("1"), fila("2", creado=None)]})), fuente(Servidor(httpx.Response(500)))])
     texto = client.post(reverse("importar"), follow=True).text
-    assert "1 solicitudes nuevas" in texto and "1 registros no se pudieron leer" in texto and "no respondió" in texto
+    assert "Solicitudes nuevas: 1" in texto and "no se pudieron leer: 1" in texto and "no respondió" in texto
     settings.ARCGIS = settings.ARCGIS | {"DESDE": None}
     assert "Traer solicitudes nuevas" not in client.get(reverse("bandeja")).text
     assert "Falta configurar" in client.post(reverse("importar"), follow=True).text
@@ -196,3 +198,52 @@ def test_lo_importado_tambien_se_compara(importa):
     Solicitud.objects.create(creada=AHORA, direccion="CALLE 1", telefono="+56912345678")
     importa({"features": [fila("1")]})
     assert len(repetidas.sugeridas()) == 2
+
+
+@pytest.mark.parametrize("malo", [{"calle": "Calle\x00 7"}, {"sector": "\x00"}, {"quien": "Ana \ud800"},
+                                  {"guid": "x" * 65}])
+def test_un_registro_corrupto_no_detiene_a_los_demas(importa, malo):
+    cuerpo = json.dumps({"features": [fila("1"), fila("2", **malo), fila("3")]})
+    hecha = importa(httpx.Response(200, text=cuerpo), {"features": [fila("4")]})
+    assert hecha.estado == "completa" and {"id-1", "id-3", "id-4"} <= set(
+        Solicitud.objects.values_list("id_externo", flat=True))
+    assert Solicitud.objects.count() + hecha.resultado[0]["dudosas"] == 4
+
+
+def test_una_fecha_mal_digitada_no_pierde_la_solicitud(importa):
+    importa({"features": [fila("1", cuando=ms(AHORA - timedelta(days=365))), fila("2", cuando=0)]})
+    assert [s.creada for s in Solicitud.objects.all()] == [AHORA, AHORA]
+
+
+def test_el_requerimiento_tolera_mayusculas_y_lo_ajeno_se_informa(client, gestion, importa, monkeypatch):
+    assert importa({"features": [fila("1", tipo=" SACOS ")]}).resultado[0]["nuevas"] == 1
+    monkeypatch.setattr(importacion, "_fuentes", lambda: [
+        fuente(Servidor({"features": [fila("2", tipo="poda"), fila("3", tipo=None)]}))])
+    client.force_login(gestion)
+    texto = client.post(reverse("importar"), follow=True).text
+    assert "ningún registro pide sacos" in texto and "no se pudieron leer: 1" in texto
+
+
+def test_si_nada_se_entiende_es_una_falla(importa):
+    sin_campo = fila()
+    del sin_campo["attributes"]["agua"]
+    assert "cambió de formato" in importa({"features": [sin_campo]}).resultado[0]["falla"]
+
+
+@pytest.mark.parametrize(("valor", "hay"), [("yes", True), ("Sí, un adulto mayor", True), (1, True), ("No", False),
+                                            ("no aplica", False), (0, False), (None, False), ("", False)])
+def test_un_riesgo_dudoso_se_asume(valor, hay):
+    [s] = fuente(Servidor({"features": [fila(agua=valor)]})).leer().solicitudes
+    assert s.riesgos.agua_dentro is hay
+
+
+def test_reloj_adelantado_no_llena_el_historial(importa):
+    futura = ms(timezone.now() + timedelta(days=2))
+    for _ in range(2):
+        hecha = importa({"features": [fila(creado=futura, cuando=None)]})
+    assert hecha.resultado[0]["sin_cambios"] == 1 and not Evento.objects.exists()
+
+
+def test_el_portal_tambien_exige_https():
+    with pytest.raises(ValueError, match="https"):
+        Credencial(cliente="c", secreto="s", portal="http://portal.invalid")

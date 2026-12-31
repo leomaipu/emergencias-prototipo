@@ -65,7 +65,8 @@ Con la ruta **iniciada**, la persona puede registrar todas las paradas sin conex
 4. El teléfono borra la foto solo cuando el servidor confirma ese mismo identificador.
 5. Si el servidor rechaza una entrega, la persona ve el motivo en cualquier pantalla de terreno y decide si la borra.
 
-**Datos en el teléfono:** solo la ruta en curso (dirección, nombre y teléfono), hasta 12 horas (`HORAS_SIN_CONEXION`). Se
+**Datos en el teléfono:** solo la ruta en curso (dirección, nombre, teléfono y si vive una persona electrodependiente o con
+movilidad reducida, que son datos de salud), hasta 12 horas (`HORAS_SIN_CONEXION`). Se
 borra al abrir la ruta terminada, al salir (necesita señal) o si entra otra persona. Lo vencido se borra al volver a abrir
 la app, no antes. Las entregas sin enviar se conservan, con dirección y foto, hasta que vuelva a entrar quien las hizo. Si la sesión vence, la ruta sigue visible en ese teléfono hasta cumplir las 12 horas: así nadie queda
 sin direcciones por falta de señal. Conviene que los teléfonos municipales tengan bloqueo de pantalla.
@@ -103,7 +104,8 @@ Ambas vienen apagadas. Se configuran con `cp .env.servicios.example .env.servici
 
 - Exige credencial: sin ella no consulta, aunque la capa responda a cualquiera. Solo pide los campos configurados.
 - Repetirla no duplica. Solo actualiza solicitudes pendientes; lo que ya está en una orden o decidió una persona no cambia.
-- Un registro ilegible se cuenta y se informa; no se adivina. Si el punto falta o cae fuera de la comuna, usa el centro del
+- Nada se descarta en silencio: la pantalla dice cuántos registros no se pudieron leer, son anteriores a la fecha
+  configurada o piden otra cosa. Ante un riesgo con respuesta desconocida, se asume que existe. Si el punto falta o cae fuera de la comuna, usa el centro del
   barrio y lo marca como aproximado.
 
 **Ingresar con la cuenta de red.** Usa la librería [`ingreso-directorio`](https://github.com/leomaipu/ingreso-directorio).
@@ -125,7 +127,8 @@ docker stop ep-bd ep-valkey; docker network rm emergencias-pruebas
 ```
 
 Las pruebas con directorio encendido se saltan si no hay uno. Para correrlas, levantar el Samba de
-`ingreso-directorio/pruebas/samba-ad` en la misma red, definir las variables `DIRECTORIO_*` y ejecutar solo
+`ingreso-directorio/pruebas/samba-ad` en la misma red, definir las variables `DIRECTORIO_*` (con
+`DIRECTORIO_MAX_FALLOS_POR_CUENTA=1`) y ejecutar solo
 `pytest pruebas/test_ingreso.py`.
 
 ## Qué falta para producción

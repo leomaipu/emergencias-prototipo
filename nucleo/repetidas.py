@@ -3,6 +3,7 @@
 No se usa la cercanía: vecinos de un mismo sector o edificio piden el mismo día y son hogares distintos. Es preferible
 una entrega de más a una familia sin sacos.
 """
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from itertools import combinations
 from nucleo.textos import clave
 
 VENTANA = timedelta(days=7)
+NUMERO = re.compile(r"[0-9](?![0-9A-Z]* DE )")  # el de «5 de Abril» es parte del nombre
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +40,7 @@ def buscar(registros: Iterable[Registro], distintas: Iterable[frozenset[str]] = 
     por_direccion = defaultdict(list)
     for r in registros:
         direccion = clave(r.direccion)
-        if any(c.isdigit() for c in direccion):  # sin número, dos casas de la misma calle parecerían una
+        if NUMERO.search(direccion):  # sin número, dos casas de la misma calle parecerían una
             por_direccion[direccion].append(r)
     pares: dict[frozenset[str], bool] = {}
     for grupo in por_direccion.values():

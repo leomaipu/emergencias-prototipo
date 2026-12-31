@@ -26,6 +26,8 @@ def reg(i, direccion="Calle Ejemplo 12", telefono="1", dias=0, pendiente=True, p
     (reg("a"), reg("b", "Calle Ejemplo 12 depto 3"), False),
     (reg("a", "Calle Ejemplo"), reg("b", "Calle Ejemplo"), False),
     (reg("a", ""), reg("b", ""), False),
+    (reg("a", "Av. 5 de Abril"), reg("b", "Av 5 de abril"), False),
+    (reg("a", "Av. 5 de Abril 120"), reg("b", "Av 5 de abril 120"), True),
     (reg("a"), reg("b", dias=7), True),
     (reg("a"), reg("b", dias=8), False),
     (reg("a", pendiente=False), reg("b", pendiente=False), False),
@@ -147,3 +149,9 @@ def test_la_repetida_de_una_ya_planificada_se_une_a_ella(gestion, terreno, solic
 def test_la_base_impide_unidas_sin_principal(par):
     with pytest.raises(IntegrityError), transaction.atomic():
         Solicitud.objects.filter(pk=par[0].pk).update(estado="duplicada")
+
+
+def test_la_ficha_advierte_si_el_barrio_es_otro(client, gestion, solicitud):
+    una, _ = solicitud(), solicitud(barrio="Los Héroes")
+    client.force_login(gestion)
+    assert "es otro barrio" in client.get(reverse("solicitud", args=[una.pk])).text

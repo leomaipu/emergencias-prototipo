@@ -84,3 +84,7 @@ class ParadaForm(forms.Form):
 
 def equipo_de_terreno():
     return User.objects.filter(is_active=True, groups__name=TERRENO).order_by("first_name")
+
+
+class CancelarForm(forms.Form):
+    motivo = forms.CharField(max_length=200)

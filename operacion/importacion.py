@@ -1,4 +1,5 @@
 """Trae las solicitudes de sacos desde sistemas externos. Repetirla no duplica nada."""
+import logging
 from collections import Counter
 from datetime import datetime, time, timedelta
 
@@ -13,6 +14,7 @@ from nucleo.puertos import Fuente
 from operacion import mapa
 from operacion.models import Evento, Importacion, Solicitud
 
+registro = logging.getLogger(__name__)
 ABANDONADA = timedelta(minutes=30)
 ACTUALIZABLES = ("creada", "nombre", "telefono", "direccion", "barrio", "latitud", "longitud", "ubicacion_aproximada",
                  "agua_dentro", "aguas_servidas", "electrodependiente", "movilidad_reducida")
@@ -56,13 +58,17 @@ def importar(actor: User | None = None) -> Importacion:
 
 def _importar_fuente(fuente: Fuente) -> dict:
     try:
-        externas, dudosas = fuente.leer()
+        lectura = fuente.leer()
+        desde = timezone.make_aware(datetime.combine(settings.ARCGIS["DESDE"], time.min))
+        recientes = [e for e in lectura.solicitudes if e.registrada >= desde]
+        conteo = _guardar(fuente.clave, recientes)
     except FuenteNoDisponible as error:
         return {"falla": str(error)}
-    desde = timezone.make_aware(datetime.combine(settings.ARCGIS["DESDE"], time.min))
-    recientes = [e for e in externas if e.creada >= desde]
-    return {"nuevas": 0, "actualizadas": 0, "sin_cambios": 0} | _guardar(fuente.clave, recientes) | {
-        "anteriores": len(externas) - len(recientes), "dudosas": dudosas}
+    except Exception as error:  # lo inesperado en una fuente no puede dejar sin leer a las demás
+        registro.error("Falló la importación de «%s» (%s)", fuente.clave, type(error).__name__)  # sin datos de vecinos
+        return {"falla": f"Error inesperado ({type(error).__name__}). No se guardó nada de esta fuente."}
+    return {"nuevas": 0, "actualizadas": 0, "sin_cambios": 0} | conteo | {
+        "anteriores": len(lectura.solicitudes) - len(recientes), "otras": lectura.otras, "dudosas": lectura.dudosas}
 
 
 def _campos(externa: SolicitudExterna) -> dict:
@@ -94,6 +100,8 @@ def _guardar(clave: str, externas: list[SolicitudExterna]) -> Counter:
         if actual is None:
             nuevas.append(Solicitud(fuente=clave, id_externo=externa.id, **campos))
             continue
+        if externa.creada > timezone.now():  # reloj adelantado en el origen: no «actualizar» la hora en cada pasada
+            campos["creada"] = actual.creada
         cambios = [c for c in ACTUALIZABLES if getattr(actual, c) != campos[c]]
         # Lo que ya está en una orden, atendido o decidido por una persona no se toca desde afuera.
         if not cambios or actual.estado != Solicitud.Estado.PENDIENTE:

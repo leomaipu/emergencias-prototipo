@@ -12,7 +12,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from nucleo.dominio import Conflicto, ErrorDeNegocio, PlanificadorNoDisponible
 from operacion import importacion, limites, mapa, pwa, repetidas, servicios
-from operacion.forms import CuadrillaForm, ParadaForm, SolicitudForm, equipo_de_terreno
+from operacion.forms import CancelarForm, CuadrillaForm, ParadaForm, SolicitudForm, equipo_de_terreno
 from operacion.models import Evento, Importacion, Parada, Ruta, Solicitud, Vehiculo
 from operacion.permisos import GESTION, TERRENO, exige, tiene
 
@@ -237,8 +237,9 @@ def cambiar_cuadrilla(peticion, ruta_id: int):
 @exige(GESTION)
 @require_POST
 def cancelar(peticion, ruta_id: int):
-    return _cambiar_orden(peticion, ruta_id, lambda: servicios.cancelar(
-        ruta_id, peticion.POST.get("motivo", ""), peticion.user),
+    formulario = CancelarForm(peticion.POST)
+    motivo = formulario.cleaned_data["motivo"] if formulario.is_valid() else ""
+    return _cambiar_orden(peticion, ruta_id, lambda: servicios.cancelar(ruta_id, motivo, peticion.user),
         "Orden cancelada. Sus solicitudes volvieron a la bandeja.")
 
 
@@ -287,12 +288,20 @@ def importar(peticion):
         messages.error(peticion, str(error))
         return redirect("bandeja")
     nuevas = sum(r.get("nuevas", 0) for r in hecha.resultado)
-    messages.success(peticion, f"Importación terminada: {nuevas} solicitudes nuevas.")
+    messages.success(peticion, f"Importación terminada. Solicitudes nuevas: {nuevas}.")
     for r in hecha.resultado:
         if "falla" in r:
             messages.error(peticion, f"{r['fuente']}: {r['falla']}")
-        elif r["dudosas"]:
-            messages.warning(peticion, f"{r['fuente']}: {r['dudosas']} registros no se pudieron leer.")
+            continue
+        if r["dudosas"]:
+            messages.warning(peticion, f"{r['fuente']}: registros que no se pudieron leer: {r['dudosas']}. "
+                                       "Revísalos en el sistema de origen.")
+        if r["anteriores"] or r["otras"]:
+            messages.info(peticion, f"{r['fuente']}: no se trajeron {r['anteriores']} anteriores a la fecha elegida "
+                                    f"ni {r['otras']} que piden otra cosa.")
+        if r["otras"] and not r["nuevas"] + r["actualizadas"] + r["sin_cambios"] + r["anteriores"]:
+            messages.warning(peticion, f"{r['fuente']}: ningún registro pide sacos. Si no es lo esperado, revisa la "
+                                       "configuración de la fuente.")
     return redirect("bandeja")
 
 

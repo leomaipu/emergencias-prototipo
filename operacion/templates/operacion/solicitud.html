@@ -24,6 +24,7 @@
 {% for g in sugerencias %}
 <article class="parecida">
   <h3><a href="{% url 'solicitud' g.otra.pk %}">{{ g.otra.direccion }}</a></h3>
+  <p{% if g.otra.barrio != s.barrio %} class="ojo"{% endif %}>{{ g.otra.barrio|default:"Barrio sin informar" }}{% if g.otra.barrio != s.barrio %}: es otro barrio, puede ser otra calle con el mismo nombre{% endif %}</p>
   <p>{{ g.otra.nombre|default:"Sin nombre" }} · {{ g.otra.creada|date:"j M Y, H:i" }} · {{ g.otra.get_estado_display }}</p>
   <p class="{% if g.mismo_telefono %}ojo{% endif %}">{% if g.mismo_telefono %}Mismo teléfono: probablemente es la misma persona.{% else %}Otro teléfono, o sin teléfono: llama antes de unirlas.{% endif %}</p>
   <ul class="hechos">{% include "operacion/parciales/riesgos.html" with r=g.otra.riesgos %}</ul>

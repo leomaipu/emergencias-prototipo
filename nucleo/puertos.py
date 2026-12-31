@@ -2,7 +2,7 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from nucleo.dominio import Plan, Punto, SolicitudAPlanificar, SolicitudExterna
+from nucleo.dominio import Lectura, Plan, Punto, SolicitudAPlanificar
 
 
 class Planificador(Protocol):
@@ -15,5 +15,4 @@ class Fuente(Protocol):
     clave: str
     nombre: str
 
-    def leer(self) -> tuple[list[SolicitudExterna], int]:
-        """Las solicitudes de sacos y cuántos registros no se pudieron entender."""
+    def leer(self) -> Lectura: ...

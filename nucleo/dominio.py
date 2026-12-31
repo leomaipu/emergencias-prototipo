@@ -121,13 +121,23 @@ class SolicitudExterna:
     """Una solicitud leída de otro sistema, ya traducida a nuestro vocabulario."""
 
     id: str
-    creada: datetime
+    registrada: datetime  # la pone el otro sistema: es confiable
+    creada: datetime  # la que declaró la persona, si es creíble
     direccion: str
     barrio: str
     nombre: str
     telefono: str
     punto: Punto | None
     riesgos: Riesgos
+
+
+@dataclass(frozen=True, slots=True)
+class Lectura:
+    """Todo registro leído queda en una de las tres cuentas: nada se descarta en silencio."""
+
+    solicitudes: list[SolicitudExterna]
+    dudosas: int = 0  # no se pudieron entender
+    otras: int = 0  # piden otra cosa
 
 
 class FuenteNoDisponible(Exception):

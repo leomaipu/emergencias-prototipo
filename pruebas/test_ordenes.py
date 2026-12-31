@@ -36,7 +36,8 @@ def test_una_propuesta_no_es_una_orden(client, gestion, solicitud, vehiculo):
 def test_cancelar_conserva_la_orden_y_devuelve_las_solicitudes(client, gestion, terreno, orden, vehiculo):
     client.force_login(gestion)
     url = reverse("cancelar", args=[orden.pk])
-    assert "Escribe por qué" in client.post(url, {"motivo": "  "}, follow=True).text
+    for vacio in ("  ", "\x00"):
+        assert "Escribe por qué" in client.post(url, {"motivo": vacio}, follow=True).text
     r = client.post(url, {"motivo": "Se averió el vehículo"}, follow=True)
     assert "volvieron a la bandeja" in r.text and "Se averió el vehículo" in r.text
     assert len(servicios.bandeja()) == 1
@@ -106,3 +107,19 @@ def test_dos_aprobaciones_a_la_vez_no_repiten_folio(gestion, terreno, solicitud,
     [h.start() for h in hilos]
     [h.join(10) for h in hilos]
     assert not fallas and sorted(Ruta.objects.values_list("folio", flat=True)) == [1, 2, 3, 4]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_no_inicia_quien_dejo_de_ser_responsable(gestion, terreno, otro_terreno, orden, vehiculo, monkeypatch):
+    """La oficina cambia la orden justo entre que se revisa a la persona y se bloquea la ruta."""
+    original = servicios._bloquear
+
+    def despues_del_cambio(*args):
+        monkeypatch.setattr(servicios, "_bloquear", original)
+        servicios.cambiar_cuadrilla(orden.pk, otro_terreno, vehiculo, gestion)
+        return original(*args)
+    monkeypatch.setattr(servicios, "_bloquear", despues_del_cambio)
+    with pytest.raises(ErrorDeNegocio, match="otra persona"):
+        servicios.iniciar(orden.pk, terreno)
+    orden.refresh_from_db()
+    assert orden.estado == "aprobada"
