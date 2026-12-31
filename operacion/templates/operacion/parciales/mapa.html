@@ -1,0 +1,10 @@
+{% load l10n %}
+<svg class="mapa" viewBox="{{ encuadre }}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="{{ etiqueta }}">
+  <path class="m-barrios" d="{{ capas.barrios }}"/>
+  <path class="m-vias" d="{{ capas.vias_menores }}"/>
+  <path class="m-vias mayor" d="{{ capas.vias_mayores }}"/>
+  {% for r in rutas %}<path class="m-ruta c{{ r.color }}" pathLength="1" d="{{ r.camino }}"/>{% endfor %}
+  {% for r in rutas %}{% for p in r.lista %}{% if p.x %}<g class="m-parada c{{ r.color }}"><circle cx="{{ p.x|unlocalize }}" cy="{{ p.y|unlocalize }}" r="9"/><text x="{{ p.x|unlocalize }}" y="{{ p.y|unlocalize }}" dy=".36em">{{ p.posicion }}</text></g>{% endif %}{% endfor %}{% endfor %}
+  {% for m in marcadores %}<circle class="m-punto {{ m.nivel }}" cx="{{ m.x|unlocalize }}" cy="{{ m.y|unlocalize }}" r="8"/>{% endfor %}
+  {% if origen %}<rect class="m-origen" x="{{ origen.x|unlocalize }}" y="{{ origen.y|unlocalize }}" width="16" height="16" transform="translate(-8 -8)"/>{% endif %}
+</svg>

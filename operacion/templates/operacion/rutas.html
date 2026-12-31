@@ -1,0 +1,43 @@
+{% extends "operacion/base.html" %}
+{% load l10n %}
+{% block titulo %}Rutas{% endblock %}
+{% block contenido %}
+<div class="titular"><h1>Rutas de hoy</h1>
+  <p>{{ entregados }} sacos entregados · {{ terminadas }} ruta{{ terminadas|pluralize }} terminada{{ terminadas|pluralize }}</p></div>
+<div class="cola">
+  <figure class="lienzo">
+    {% include "operacion/parciales/mapa.html" with etiqueta="Mapa de Maipú con las rutas sugeridas. El listado contiene las mismas paradas." %}
+    <figcaption>Sale de {{ origen_nombre }} · Vías © colaboradores de OpenStreetMap</figcaption>
+  </figure>
+  <div class="listado">
+  {% for r in rutas %}
+  <article class="ruta c{{ r.color }}" aria-labelledby="r{{ r.pk }}">
+    <header><h2 id="r{{ r.pk }}">{{ r.codigo }} <span>{{ r.sector }}</span></h2><p class="estado">{{ r.get_estado_display }}</p></header>
+    <dl>
+      <div><dt>Paradas</dt><dd>{{ r.lista|length }}</dd></div>
+      <div><dt>Sacos</dt><dd>{{ r.sacos }}<small> de {{ capacidad }}</small></dd></div>
+      {% if r.kilometros is not None %}<div><dt>Recorrido</dt><dd>{{ r.kilometros|floatformat:1 }}<small> km</small></dd></div>{% endif %}
+      {% if r.minutos is not None %}<div><dt>Tiempo</dt><dd>{{ r.minutos }}<small> min</small></dd></div>{% endif %}
+    </dl>
+    <meter min="0" max="{{ capacidad }}" value="{{ r.sacos }}" aria-label="Carga del vehículo">{{ r.sacos }}</meter>
+    <ol class="paradas">
+      {% for p in r.lista %}<li class="{{ p.resultado }}"><span>{{ p.solicitud.direccion }}</span>
+        {% if p.resultado != "pendiente" %}<small>{% if p.foto %}<a href="{% url 'foto' p.pk %}">{{ p.sacos_entregados }} sacos, ver foto</a>{% else %}{{ p.motivo }}{% endif %}</small>{% endif %}</li>{% endfor %}
+    </ol>
+    {% if r.estado == "sugerida" %}
+    <form method="post" action="{% url 'aprobar' r.pk %}" class="aprobar">{% csrf_token %}
+      <div class="campo"><label for="resp{{ r.pk }}">Responsable en terreno</label>
+        <select id="resp{{ r.pk }}" name="responsable" required><option value="">Elige a una persona</option>
+        {% for u in equipo %}<option value="{{ u.pk }}">{{ u.get_full_name }}</option>{% endfor %}</select></div>
+      <button class="principal">Aprobar ruta</button>
+    </form>
+    {% else %}<p class="a-cargo">A cargo de <strong>{{ r.responsable.get_full_name }}</strong></p>{% endif %}
+    {% if r.estado == "sugerida" or r.estado == "aprobada" %}
+    <form method="post" action="{% url 'descartar' r.pk %}">{% csrf_token %}<button class="enlace">Descartar {{ r.codigo }}</button></form>{% endif %}
+  </article>
+  {% empty %}
+  <div class="vacio"><h2>Todavía no hay rutas</h2><p>Elige solicitudes en la bandeja y propón las rutas.</p><a class="boton principal" href="{% url 'bandeja' %}">Ir a la bandeja</a></div>
+  {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "operacion/base.html" %}
+{% load static %}
+{% block titulo %}Entrar{% endblock %}
+{% block clase %}angosta{% endblock %}
+{% block contenido %}
+<div class="entrar"><img src="{% static 'operacion/logo-maipu.svg' %}" alt="{{ municipio }}" width="218" height="74">
+<h1>Entra a Emergencias</h1>
+<form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+{% if bloqueado %}<p class="aviso error" role="alert">Demasiados intentos. Espera 15 minutos y vuelve a probar.</p>{% elif form.errors %}<p class="aviso error" role="alert">El usuario o la contraseña no coinciden.</p>{% endif %}
+<div class="campo"><label for="id_username">Usuario</label>{{ form.username }}</div>
+<div class="campo"><label for="id_password">Contraseña</label>{{ form.password }}</div>
+<button class="principal ancho">Entrar</button></form>
+<p class="ayuda">¿Necesitas sacos de arena? <a href="{% url 'pedir' %}">Pídelos aquí</a>, sin cuenta.</p></div>
+{% endblock %}

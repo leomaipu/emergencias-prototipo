@@ -1,0 +1,26 @@
+{% extends "operacion/base.html" %}
+{% block titulo %}Bandeja{% endblock %}
+{% block contenido %}
+<form id="filtro" method="get"></form>
+<form class="bandeja" method="post" action="{% url 'planificar' %}">
+  {% csrf_token %}
+  <div class="titular">
+    <h1>Quién espera sacos</h1>
+    <div class="campo filtro">
+      <label for="barrio">Barrio</label>
+      <select id="barrio" name="barrio" form="filtro" hx-get="{% url 'bandeja' %}" hx-target="#cola" hx-swap="outerHTML" hx-push-url="true">
+        <option value="">Toda la comuna</option>
+        {% for b in barrios %}<option{% if b == barrio %} selected{% endif %}>{{ b }}</option>{% endfor %}
+      </select>
+      <noscript><button form="filtro">Filtrar</button></noscript>
+    </div>
+  </div>
+  {% include "operacion/parciales/lista.html" %}
+  {% if solicitudes %}
+  <div class="barra">
+    <p><span class="cuenta" aria-hidden="true"></span><span>{{ vehiculos }} vehículo{{ vehiculos|pluralize }} disponible{{ vehiculos|pluralize }}</span></p>
+    <button class="principal">Proponer rutas</button>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

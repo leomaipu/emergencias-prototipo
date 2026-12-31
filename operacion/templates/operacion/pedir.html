@@ -1,0 +1,28 @@
+{% extends "operacion/base.html" %}
+{% load static %}
+{% block titulo %}Pedir sacos de arena{% endblock %}
+{% block clase %}angosta vecinos{% endblock %}
+{% block contenido %}
+<div class="titular"><h1>Pide sacos de arena</h1><p>Toma dos minutos y no necesitas cuenta.</p>
+<div class="urgente"><p>¿Hay riesgo para la vida? Llama ahora</p><a class="boton" href="tel:132"><b>132</b> Bomberos</a><a class="boton" href="tel:131"><b>131</b> Ambulancia</a></div></div>
+<form method="post" class="pedido">
+  {% csrf_token %}
+  {% if formulario.non_field_errors %}<p class="aviso error" role="alert">{{ formulario.non_field_errors.0 }}</p>{% elif formulario.errors %}<p class="aviso error" role="alert">Revisa los campos marcados.</p>{% endif %}
+  <h2>¿Dónde los necesitas?</h2>
+  {% include "operacion/parciales/campo.html" with campo=formulario.direccion %}
+  {% include "operacion/parciales/campo.html" with campo=formulario.barrio %}
+  <fieldset class="riesgos"><legend>¿Qué está pasando?</legend><p class="ayuda">Marca todo lo que corresponda. Nos ayuda a llegar primero donde es más urgente.</p>
+    <label>{{ formulario.agua_dentro }}<span>Entró agua a la vivienda</span></label>
+    <label>{{ formulario.aguas_servidas }}<span>Hay aguas servidas</span></label>
+    <label>{{ formulario.electrodependiente }}<span>Vive una persona electrodependiente</span></label>
+    <label>{{ formulario.movilidad_reducida }}<span>Vive una persona con movilidad reducida</span></label>
+  </fieldset>
+  <h2>¿Con quién hablamos?</h2>
+  {% include "operacion/parciales/campo.html" with campo=formulario.nombre %}
+  {% include "operacion/parciales/campo.html" with campo=formulario.telefono %}
+  <div class="trampa" aria-hidden="true"><label>No completar {{ formulario.sitio }}</label></div>
+  <p class="ayuda">Usamos estos datos solo para entregar los sacos. No pedimos tu RUT.</p>
+  <button class="principal ancho">Enviar solicitud</button>
+</form>
+<img class="pie" src="{% static 'operacion/logo-maipu.svg' %}" alt="{{ municipio }}" width="190" height="64">
+{% endblock %}

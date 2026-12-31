@@ -1,0 +1,41 @@
+{% load static %}<!doctype html>
+<html lang="es-CL">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10174A">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"selfRequestsOnly":true,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"422","swap":true},{"code":"[45]..","swap":false,"error":true}]}'>
+<title>{% block titulo %}Emergencias{% endblock %} · {{ municipio|default:"Municipalidad" }}</title>
+<link rel="manifest" href="{% url 'manifiesto' %}">
+<link rel="icon" href="{% static 'operacion/icono-192.png' %}">
+<link rel="apple-touch-icon" href="{% static 'operacion/icono-192.png' %}">
+<link rel="stylesheet" href="{% static 'operacion/estilo.css' %}">
+<script src="{% static 'operacion/htmx.min.js' %}" defer></script>
+<script src="{% static 'operacion/avisos.js' %}" defer></script>
+{% if es_terreno %}<script src="{% static 'operacion/cola.js' %}" defer></script>
+<script src="{% static 'operacion/terreno.js' %}" defer></script>{% endif %}
+</head>
+<body class="{% block clase %}{% endblock %}" {% if es_terreno %}data-usuario="{{ user.pk }}" {% endif %}hx-headers='{"X-CSRFToken":"{{ csrf_token }}"}'>
+<a class="saltar" href="#contenido">Ir al contenido</a>
+<header class="cabecera">
+  <a class="marca" href="{% url 'inicio' %}"><strong>Emergencias</strong><span>{{ municipio|default:"Municipalidad" }}</span></a>
+  {% if user.is_authenticated %}
+  <nav aria-label="Principal">
+    {% if es_gestion %}
+    <a href="{% url 'bandeja' %}"{% if request.resolver_match.url_name == 'bandeja' %} aria-current="page"{% endif %}>Bandeja</a>
+    <a href="{% url 'rutas' %}"{% if request.resolver_match.url_name == 'rutas' %} aria-current="page"{% endif %}>Rutas</a>
+    {% endif %}
+    {% if es_terreno %}<a href="{% url 'mis_rutas' %}"{% if request.resolver_match.url_name == 'mis_rutas' %} aria-current="page"{% endif %}>Mis rutas</a>{% endif %}
+    <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="enlace">Salir</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main id="contenido" tabindex="-1">
+  <p id="senal" class="senal" role="status" hidden></p>
+  {% if es_terreno %}<div id="rechazos" role="alert"></div>{% endif %}
+  {% if messages %}<div class="avisos" role="status">{% for m in messages %}<p class="aviso {{ m.tags }}">{{ m }}</p>{% endfor %}</div>{% endif %}
+  {% block contenido %}{% endblock %}
+</main>
+<p id="fallo" class="aviso error flotante" role="alert" hidden></p>
+</body>
+</html>

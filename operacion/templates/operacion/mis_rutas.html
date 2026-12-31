@@ -1,0 +1,11 @@
+{% extends "operacion/base.html" %}
+{% block titulo %}Mis rutas{% endblock %}
+{% block clase %}angosta{% endblock %}
+{% block contenido %}
+<div class="titular"><h1>Hola, {{ user.first_name }}</h1></div>
+{% for r in activas %}
+<a class="tarjeta" href="{% url 'terreno' r.pk %}"><span class="estado">{{ r.get_estado_display }}</span><strong>{{ r.sector }}</strong><span>{{ r.paradas.all|length }} paradas{% if r.minutos is not None %} · {{ r.minutos }} min aprox.{% endif %}</span></a>
+{% empty %}<div class="vacio"><h2>No tienes rutas asignadas</h2><p>Cuando la oficina te asigne una, aparecerá aquí.</p></div>{% endfor %}
+<details class="instalar"><summary>Instalar en el teléfono</summary><p><strong>iPhone:</strong> en Safari, toca Compartir y «Agregar a inicio».<br><strong>Android:</strong> en Chrome, abre el menú y toca «Instalar aplicación».</p></details>
+{% if terminadas %}<h2 class="sub">Terminadas</h2><ul class="simples">{% for r in terminadas %}<li><a href="{% url 'terreno' r.pk %}">{{ r.codigo }} · {{ r.sector }}</a></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

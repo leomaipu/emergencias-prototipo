@@ -1,0 +1,9 @@
+line-length = 120
+target-version = "py312"
+[lint]
+select = ["E", "F", "I", "UP", "B", "S", "C90"]
+[lint.isort]
+split-on-trailing-comma = false
+[lint.per-file-ignores]
+"pruebas/*" = ["S101", "S105", "S106"]
+"operacion/migrations/*" = ["E501", "I001"]

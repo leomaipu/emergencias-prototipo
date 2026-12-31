@@ -1,0 +1,20 @@
+{% load l10n %}
+<section id="recorrido" class="recorrido" data-ruta="{{ ruta.pk }}" data-total="{{ paradas|length }}" data-hechas="{{ hechas }}" data-entregados="{{ entregados }}" data-quedan="{{ quedan }}"{% if ruta.estado == "en_curso" %} data-en-curso="si"{% endif %}>
+  <header class="titular"><h1>{{ ruta.sector }}</h1>
+    <p id="avance">{{ hechas }} de {{ paradas|length }} paradas listas · {{ entregados }} sacos entregados</p>
+    <progress max="{{ paradas|length }}" value="{{ hechas }}" aria-label="Avance de la ruta">{{ hechas }}</progress></header>
+
+  {% if ruta.estado == "aprobada" %}
+  <form method="post" action="{% url 'iniciar' ruta.pk %}" class="partida">{% csrf_token %}<p>Carga el vehículo e inicia la ruta antes de salir: así queda en tu teléfono aunque se corte la señal.</p><button class="principal ancho">Iniciar ruta</button></form>
+  {% endif %}
+  {% if ruta.estado == "en_curso" %}
+  {% for p in pendientes %}{% include "operacion/parciales/parada.html" %}{% endfor %}
+  <div id="todo-registrado" class="vacio fin" hidden><h2 tabindex="-1">Registraste todas las paradas</h2><p>Falta enviar lo que quedó en el teléfono. No borres la aplicación y ábrela cuando tengas señal.</p></div>
+  {% endif %}
+  {% if ruta.estado == "terminada" %}
+  <div class="vacio fin"><h2>Ruta terminada</h2><p>{{ entregados }} sacos entregados. Gracias, {{ user.first_name }}.</p><a class="boton principal" href="{% url 'mis_rutas' %}">Volver a mis rutas</a></div>
+  {% endif %}
+
+  <h2 class="sub">Todas las paradas</h2>
+  <ol class="paradas">{% for p in paradas %}<li id="fila-{{ p.pk }}" class="{{ p.resultado }}"><span>{{ p.solicitud.direccion }}</span><small>{% if p.resultado == "entregada" %}{{ p.sacos_entregados }} sacos entregados{% elif p.resultado == "no_entregada" %}{{ p.motivo }}{% else %}{{ p.sacos_planificados }} sacos{% endif %}</small></li>{% endfor %}</ol>
+</section>

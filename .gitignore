@@ -1,0 +1,10 @@
+__pycache__/
+fotos/
+staticfiles/
+.env
+.coverage
+coverage.xml
+capturas/
+.ruff_cache/
+.pytest_cache/
+*.dump

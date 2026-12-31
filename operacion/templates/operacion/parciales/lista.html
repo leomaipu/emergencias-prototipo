@@ -1,0 +1,29 @@
+{% load l10n %}
+<div id="cola" class="cola">
+  <figure class="lienzo">
+    <ul class="leyenda"><li class="critical">Crítica</li><li class="high">Alta</li><li class="medium">Media</li><li class="low">Baja</li></ul>
+    {% include "operacion/parciales/mapa.html" with etiqueta="Mapa de la comuna con las solicitudes pendientes. El listado contiene la misma información." %}
+    <figcaption>Vías © colaboradores de OpenStreetMap</figcaption>
+  </figure>
+  <div class="listado">
+    {% if solicitudes %}
+    <ol class="solicitudes">
+      {% for s in solicitudes %}
+      <li class="solicitud {{ s.prioridad.nivel.value|lower }}">
+        <input type="checkbox" name="solicitud" value="{{ s.id }}" id="s{{ forloop.counter }}"{% if not s.punto %} disabled{% endif %}>
+        <label for="s{{ forloop.counter }}">
+          <span class="espera"><b>{{ s.horas }}</b> h</span>
+          <span class="donde"><strong>{{ s.direccion }}</strong><span>{{ s.barrio }}{% if s.ubicacion_aproximada %} · ubicación por confirmar{% endif %}</span></span>
+          <span class="nivel">{% if s.prioridad.nivel.value == "CRITICAL" %}Crítica{% elif s.prioridad.nivel.value == "HIGH" %}Alta{% elif s.prioridad.nivel.value == "MEDIUM" %}Media{% elif s.prioridad.nivel.value == "LOW" %}Baja{% else %}Sin evaluar{% endif %}</span>
+        </label>
+        <details><summary>Por qué<span class="oculto"> tiene esta prioridad {{ s.direccion }}</span></summary>
+          <ul>{% for r in s.prioridad.razones %}<li>{{ r }}</li>{% empty %}<li>El motor de prioridad no respondió. Se ordena por antigüedad.</li>{% endfor %}</ul>
+        </details>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <div class="vacio"><h2>No hay solicitudes pendientes</h2><p>Las nuevas aparecen aquí apenas alguien las envía.</p></div>
+    {% endif %}
+  </div>
+</div>

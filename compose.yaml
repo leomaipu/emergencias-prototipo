@@ -1,0 +1,83 @@
+# Prototipo completo, solo con software libre: Django + HTMX, PostgreSQL, Valkey, optimizador Python, VROOM y OSRM.
+# Solo escucha en este equipo. Ver README.md.
+name: emergencias-prototipo
+
+x-web: &web
+  build: .
+  image: emergencias-prototipo/web:${ETIQUETA:-local}
+  environment: &entorno
+    DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?copia .env.example a .env}
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-127.0.0.1,localhost}
+    DJANGO_HTTPS: ${DJANGO_HTTPS:-no}
+    POSTGRES_HOST: bd
+    POSTGRES_USER: emergencias
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copia .env.example a .env}
+    VALKEY_URL: redis://valkey:6379/0
+    PLANIFICADOR_URL: http://planificador:8000
+    PROXIES_DE_CONFIANZA: ${PROXIES_DE_CONFIANZA:-0}
+    VEHICULOS: ${VEHICULOS:-2}
+    ORIGEN_NOMBRE: ${ORIGEN_NOMBRE:-Depósito municipal}
+    ORIGEN_LATITUD: ${ORIGEN_LATITUD:--33.5100}
+    ORIGEN_LONGITUD: ${ORIGEN_LONGITUD:--70.7600}
+    DEMO_CLAVE: ${DEMO_CLAVE:-}
+
+services:
+  bd:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: emergencias
+      POSTGRES_USER: emergencias
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["bd:/var/lib/postgresql"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U emergencias"], interval: 5s, timeout: 5s, retries: 12}
+
+  valkey:
+    image: valkey/valkey:8.1.10-alpine
+    command: ["valkey-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck: {test: ["CMD", "valkey-cli", "ping"], interval: 5s, timeout: 5s, retries: 12}
+
+  preparar:
+    <<: *web
+    command: ["sh", "-c", "python manage.py migrate --noinput && python manage.py datos_demo"]
+    depends_on:
+      bd: {condition: service_healthy}
+      valkey: {condition: service_healthy}
+
+  web:
+    <<: *web
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["fotos:/fotos"]
+    ports: ["127.0.0.1:${PUERTO:-8090}:8000"]
+    depends_on:
+      preparar: {condition: service_completed_successfully}
+      planificador: {condition: service_healthy}
+
+  # El optimizador del sistema actual, sin cambios.
+  planificador:
+    build: ${REPO_ORIGINAL:-../gestion-emergencias-maipu}/apps/optimizer
+    image: emergencias-prototipo/planificador:local
+    env_file: ["${REPO_ORIGINAL:-../gestion-emergencias-maipu}/.env.example"]
+    environment:
+      PRIORITY_ENGINE: RULE_BASED
+      OPERATIONAL_PLANNER: geographic
+      ROUTING_BACKEND: vroom
+      VROOM_URL: http://vroom:3000/
+      OSRM_BASE_URL: http://osrm:5000
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker:v1.14.0
+    environment: {VROOM_ROUTER: osrm}
+    stop_grace_period: 2s
+    volumes: ["${REPO_ORIGINAL:-../gestion-emergencias-maipu}/infra/routing/vroom/config.yml:/conf/config.yml:ro,z"]
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v5.27.1
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "1000", "/data/region.osrm"]
+    volumes: ["${CALLES:?carpeta con region.osrm, ver README}:/data:ro,z"]
+
+volumes:
+  bd:
+  fotos:

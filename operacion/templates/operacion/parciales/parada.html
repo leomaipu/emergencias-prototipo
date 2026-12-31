@@ -1,0 +1,26 @@
+{% load l10n %}
+{% with s=p.solicitud %}
+<article class="siguiente" data-parada="{{ p.pk }}" data-url="{% url 'sincronizar' p.pk %}" data-direccion="{{ s.direccion }}" aria-labelledby="titulo-{{ p.pk }}"{% if con_error %}{% if con_error != p.pk %} hidden{% endif %}{% elif not forloop.first %} hidden{% endif %}>
+  <p class="paso">Parada {{ p.posicion }}</p>
+  <h2 id="titulo-{{ p.pk }}" tabindex="-1">{{ s.direccion }}</h2>
+  <p>{{ s.barrio }} · {{ s.nombre }}</p>
+  {% if s.ubicacion_aproximada %}<p class="ojo">El punto del mapa es aproximado. Guíate por la dirección.</p>{% endif %}
+  {% if s.electrodependiente or s.movilidad_reducida %}<p class="ojo">{% if s.electrodependiente %}Vive una persona electrodependiente. {% endif %}{% if s.movilidad_reducida %}Vive una persona con movilidad reducida.{% endif %}</p>{% endif %}
+  <div class="par"><a class="boton" href="tel:{{ s.telefono }}">Llamar</a>
+    {% if s.punto %}<a class="boton" href="geo:{{ s.latitud|unlocalize }},{{ s.longitud|unlocalize }}?q={{ s.direccion|urlencode }}, {{ comuna|urlencode }}">Abrir en mapas</a>{% endif %}</div>
+  <form method="post" enctype="multipart/form-data" action="{% url 'registrar' p.pk %}" novalidate>
+    {% csrf_token %}
+    <p class="aviso error" role="alert" tabindex="-1"{% if con_error != p.pk %} hidden{% endif %}>{{ error }}</p>
+    <fieldset class="opciones"><legend>¿Cómo te fue?</legend>
+      <label><input type="radio" name="resultado" value="entregada"{% if con_error == p.pk and enviado.resultado == "entregada" %} checked{% endif %}><span>Entregué</span></label>
+      <label><input type="radio" name="resultado" value="no_entregada"{% if con_error == p.pk and enviado.resultado == "no_entregada" %} checked{% endif %}><span>No pude</span></label>
+    </fieldset>
+    <div class="si-entregada">
+      <div class="campo"><label for="sacos-{{ p.pk }}">Sacos entregados</label><input class="cifra" id="sacos-{{ p.pk }}" name="sacos" type="number" inputmode="numeric" min="1" value="{% if con_error == p.pk and enviado.sacos %}{{ enviado.sacos }}{% else %}{{ p.sugeridos }}{% endif %}"></div>
+      <div class="campo"><label for="foto-{{ p.pk }}">Foto de la entrega</label><input id="foto-{{ p.pk }}" name="foto" type="file" accept="image/*" capture="environment"></div>
+    </div>
+    <div class="si-no campo"><label for="motivo-{{ p.pk }}">¿Qué pasó?</label><select id="motivo-{{ p.pk }}" name="motivo"><option value="">Elige un motivo</option>{% for m in motivos %}<option{% if con_error == p.pk and enviado.motivo == m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select><p class="ayuda">Vuelve a la bandeja de la oficina, salvo que ya no lo necesite.</p></div>
+    <button class="principal ancho">Guardar y seguir</button>
+  </form>
+</article>
+{% endwith %}

@@ -1,0 +1,9 @@
+[run]
+source = .
+branch = True
+relative_files = True
+omit =
+    pruebas/*
+    herramientas/*
+    manage.py
+    operacion/migrations/*
