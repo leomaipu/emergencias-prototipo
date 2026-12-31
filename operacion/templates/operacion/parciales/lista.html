@@ -13,12 +13,13 @@
         <input type="checkbox" name="solicitud" value="{{ s.id }}" id="s{{ forloop.counter }}"{% if not s.punto %} disabled{% endif %}>
         <label for="s{{ forloop.counter }}">
           <span class="espera"><b>{{ s.horas }}</b> h</span>
-          <span class="donde"><strong>{{ s.direccion }}</strong><span>{{ s.barrio }}{% if s.ubicacion_aproximada %} · ubicación por confirmar{% endif %}</span></span>
-          <span class="nivel">{% if s.prioridad.nivel.value == "CRITICAL" %}Crítica{% elif s.prioridad.nivel.value == "HIGH" %}Alta{% elif s.prioridad.nivel.value == "MEDIUM" %}Media{% elif s.prioridad.nivel.value == "LOW" %}Baja{% else %}Sin evaluar{% endif %}</span>
+          <span class="donde"><strong>{{ s.direccion|default:"Sin dirección escrita" }}</strong><span>{{ s.barrio }}{% if s.ubicacion_aproximada %} · ubicación por confirmar{% endif %}</span></span>
+          <span class="nivel">{{ s.prioridad.nivel.nombre }}</span>
         </label>
         <details><summary>Por qué<span class="oculto"> tiene esta prioridad {{ s.direccion }}</span></summary>
           <ul>{% for r in s.prioridad.razones %}<li>{{ r }}</li>{% empty %}<li>El motor de prioridad no respondió. Se ordena por antigüedad.</li>{% endfor %}</ul>
         </details>
+        <p class="acciones">{% if s.parecidas %}<a class="marca-ojo" href="{% url 'solicitud' s.pk %}#parecidas">Posible repetida</a>{% endif %}<a href="{% url 'solicitud' s.pk %}">Ver ficha<span class="oculto"> de {{ s.direccion }}</span></a></p>
       </li>
       {% endfor %}
     </ol>

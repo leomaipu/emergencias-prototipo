@@ -1,7 +1,7 @@
 """Consulta desde el admin. Los cambios de estado pasan solo por `servicios`, que valida y deja auditoría."""
 from django.contrib import admin
 
-from operacion.models import Evento, Ruta, Solicitud
+from operacion.models import Evento, Importacion, Ruta, Solicitud, Vehiculo
 
 
 class SoloLectura(admin.ModelAdmin):
@@ -31,3 +31,19 @@ class RutaAdmin(SoloLectura):
 @admin.register(Evento)
 class EventoAdmin(SoloLectura):
     list_display = ("momento", "actor", "accion", "ruta")
+
+
+@admin.register(Importacion)
+class ImportacionAdmin(SoloLectura):
+    list_display = ("iniciada", "terminada", "estado", "actor")
+
+
+@admin.register(Vehiculo)
+class VehiculoAdmin(admin.ModelAdmin):
+    """Se desactivan, no se borran: las órdenes antiguas los mencionan."""
+
+    list_display = ("nombre", "patente", "activo")
+    list_editable = ("activo",)
+
+    def has_delete_permission(self, request, obj=None):
+        return False

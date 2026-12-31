@@ -7,6 +7,8 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
+from nucleo.textos import clave
+
 ARCHIVO = Path(__file__).parent / "datos" / "mapa.json"
 OESTE, ESTE, SUR, NORTE = -70.815, -70.712, -33.556, -33.462
 ANCHO = 1000
@@ -51,6 +53,28 @@ def capas() -> dict:
 
 def barrios() -> list[str]:
     return [b["nombre"] for b in _datos()["barrios"]]
+
+
+@lru_cache(maxsize=1)
+def _por_clave() -> dict[str, str]:
+    return {clave(b): b for b in barrios()}
+
+
+def nombre_de_barrio(texto: str) -> str:
+    """El nombre nuestro de un barrio escrito de otra forma; si no lo conocemos, tal como vino."""
+    return _por_clave().get(clave(texto), texto)
+
+
+@lru_cache(maxsize=1)
+def _limites() -> tuple[float, float, float, float]:
+    puntos = [p for b in _datos()["barrios"] for a in b["anillos"] for p in a]
+    longitudes, latitudes = zip(*puntos, strict=True)
+    return min(latitudes) - 0.01, max(latitudes) + 0.01, min(longitudes) - 0.01, max(longitudes) + 0.01
+
+
+def en_la_comuna(latitud: float, longitud: float) -> bool:
+    sur, norte, oeste, este = _limites()
+    return sur <= latitud <= norte and oeste <= longitud <= este
 
 
 def centro_de(barrio: str) -> tuple[float, float] | None:

@@ -2,7 +2,9 @@
 import unicodedata
 from hashlib import sha256
 
+from django.conf import settings
 from django.contrib.auth.views import LoginView
+from ingreso_directorio.django.axes import usuario_para_axes
 
 from operacion import limites
 
@@ -14,11 +16,13 @@ FALLOS_POR_IP = 50
 class Entrar(LoginView):
     template_name = "operacion/entrar.html"
     redirect_authenticated_user = True
+    extra_context = {"cuenta_de_red": settings.INGRESO_DIRECTORIO["HABILITADO"]}
 
     def _claves(self) -> dict[str, int]:
         ip = limites.ip_de(self.request)
-        escrito = unicodedata.normalize("NFKC", self.request.POST.get("username", "")).strip().lower()  # como Django
-        usuario = sha256(escrito.encode()).hexdigest()
+        # «ana», «ANA» y «MAIPU\\ana» son la misma persona y comparten el cupo.
+        escrito = unicodedata.normalize("NFKC", self.request.POST.get("username", ""))
+        usuario = sha256(usuario_para_axes(self.request, {"username": escrito}).encode()).hexdigest()
         return {f"entrar:{ip}:{usuario}": FALLOS_POR_CUENTA, f"entrar:{ip}": FALLOS_POR_IP}
 
     def post(self, request, *args, **kwargs):

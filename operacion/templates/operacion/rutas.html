@@ -28,11 +28,15 @@
     <form method="post" action="{% url 'aprobar' r.pk %}" class="aprobar">{% csrf_token %}
       <div class="campo"><label for="resp{{ r.pk }}">Responsable en terreno</label>
         <select id="resp{{ r.pk }}" name="responsable" required><option value="">Elige a una persona</option>
-        {% for u in equipo %}<option value="{{ u.pk }}">{{ u.get_full_name }}</option>{% endfor %}</select></div>
-      <button class="principal">Aprobar ruta</button>
+        {% for u in equipo %}<option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+      <div class="campo"><label for="veh{{ r.pk }}">Vehículo</label>
+        <select id="veh{{ r.pk }}" name="vehiculo" required><option value="">Elige el vehículo</option>
+        {% for v in vehiculos %}<option value="{{ v.pk }}">{{ v }}</option>{% endfor %}</select></div>
+      <button class="principal">Aprobar y crear orden</button>
     </form>
-    {% else %}<p class="a-cargo">A cargo de <strong>{{ r.responsable.get_full_name }}</strong></p>{% endif %}
-    {% if r.estado == "sugerida" or r.estado == "aprobada" %}
+    {% else %}<p class="a-cargo">A cargo de <strong>{{ r.responsable.get_full_name|default:r.responsable.username }}</strong>{% if r.vehiculo %} · {{ r.vehiculo }}{% endif %}</p>
+    <a class="boton" href="{% url 'orden' r.pk %}">Ver orden {{ r.codigo }}</a>{% endif %}
+    {% if r.estado == "sugerida" %}
     <form method="post" action="{% url 'descartar' r.pk %}">{% csrf_token %}<button class="enlace">Descartar {{ r.codigo }}</button></form>{% endif %}
   </article>
   {% empty %}

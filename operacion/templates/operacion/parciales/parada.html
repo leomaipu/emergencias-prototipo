@@ -3,10 +3,10 @@
 <article class="siguiente" data-parada="{{ p.pk }}" data-url="{% url 'sincronizar' p.pk %}" data-direccion="{{ s.direccion }}" aria-labelledby="titulo-{{ p.pk }}"{% if con_error %}{% if con_error != p.pk %} hidden{% endif %}{% elif not forloop.first %} hidden{% endif %}>
   <p class="paso">Parada {{ p.posicion }}</p>
   <h2 id="titulo-{{ p.pk }}" tabindex="-1">{{ s.direccion }}</h2>
-  <p>{{ s.barrio }} · {{ s.nombre }}</p>
+  <p>{{ s.barrio }}{% if s.nombre %} · {{ s.nombre }}{% endif %}</p>
   {% if s.ubicacion_aproximada %}<p class="ojo">El punto del mapa es aproximado. Guíate por la dirección.</p>{% endif %}
-  {% if s.electrodependiente or s.movilidad_reducida %}<p class="ojo">{% if s.electrodependiente %}Vive una persona electrodependiente. {% endif %}{% if s.movilidad_reducida %}Vive una persona con movilidad reducida.{% endif %}</p>{% endif %}
-  <div class="par"><a class="boton" href="tel:{{ s.telefono }}">Llamar</a>
+  {% if s.riesgos.electrodependiente or s.riesgos.movilidad_reducida %}<p class="ojo">{% if s.riesgos.electrodependiente %}Vive una persona electrodependiente. {% endif %}{% if s.riesgos.movilidad_reducida %}Vive una persona con movilidad reducida.{% endif %}</p>{% endif %}
+  <div class="par">{% if s.telefono %}<a class="boton" href="tel:{{ s.telefono }}">Llamar</a>{% endif %}
     {% if s.punto %}<a class="boton" href="geo:{{ s.latitud|unlocalize }},{{ s.longitud|unlocalize }}?q={{ s.direccion|urlencode }}, {{ comuna|urlencode }}">Abrir en mapas</a>{% endif %}</div>
   <form method="post" enctype="multipart/form-data" action="{% url 'registrar' p.pk %}" novalidate>
     {% csrf_token %}
