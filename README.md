@@ -100,7 +100,7 @@ puede cambiar la cuadrilla o cancelar con un motivo: las solicitudes vuelven a l
 Ambas vienen apagadas. Se configuran con `cp .env.servicios.example .env.servicios`; el archivo explica cada variable.
 
 **Importar desde ArcGIS.** Aparece el botón «Traer solicitudes nuevas» en la bandeja. Para una tarea programada:
-`docker compose exec web python manage.py importar_solicitudes` (termina con error si alguna fuente falla).
+`docker compose exec web python manage.py importar_solicitudes` (termina con error si alguna fuente falla o si hay registros por revisar).
 
 - Exige credencial: sin ella no consulta, aunque la capa responda a cualquiera. Solo pide los campos configurados.
 - Repetirla no duplica. Solo actualiza solicitudes pendientes; lo que ya está en una orden o decidió una persona no cambia.

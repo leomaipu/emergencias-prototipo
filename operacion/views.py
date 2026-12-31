@@ -238,6 +238,9 @@ def cambiar_cuadrilla(peticion, ruta_id: int):
 @require_POST
 def cancelar(peticion, ruta_id: int):
     formulario = CancelarForm(peticion.POST)
+    if formulario.has_error("motivo", "max_length"):
+        messages.error(peticion, "El motivo es muy largo: usa hasta 200 caracteres.")
+        return redirect("orden", ruta_id=ruta_id)
     motivo = formulario.cleaned_data["motivo"] if formulario.is_valid() else ""
     return _cambiar_orden(peticion, ruta_id, lambda: servicios.cancelar(ruta_id, motivo, peticion.user),
         "Orden cancelada. Sus solicitudes volvieron a la bandeja.")

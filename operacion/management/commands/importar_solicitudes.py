@@ -1,4 +1,4 @@
-"""Importa desde las fuentes externas. Pensado para una tarea programada: termina con error si algo falló."""
+"""Importa desde las fuentes externas. Termina con error si algo falló o hay registros por revisar."""
 from django.core.management.base import BaseCommand, CommandError
 
 from nucleo.dominio import ErrorDeNegocio
@@ -18,3 +18,6 @@ class Command(BaseCommand):
             self.stdout.write(" · ".join(f"{k}: {v}" for k, v in resultado.items()))
         if importacion.estado != Importacion.Estado.COMPLETA:
             raise CommandError(f"Importación {importacion.get_estado_display().lower()}.")
+        if any(r["dudosas"] or (r["otras"] and not r["nuevas"] + r["actualizadas"] + r["sin_cambios"] + r["anteriores"])
+               for r in importacion.resultado):
+            raise CommandError("Se guardó lo legible, pero hay registros por revisar en el origen.")

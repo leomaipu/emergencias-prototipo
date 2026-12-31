@@ -247,3 +247,16 @@ def test_reloj_adelantado_no_llena_el_historial(importa):
 def test_el_portal_tambien_exige_https():
     with pytest.raises(ValueError, match="https"):
         Credencial(cliente="c", secreto="s", portal="http://portal.invalid")
+
+
+def test_valores_extremos_e_identificadores_repetidos_se_cuentan(importa):
+    vacia = fila("2", creado=-62135596800000)  # la «fecha vacía» de algunos sistemas
+    hecha = importa({"features": [fila("1"), vacia, fila("3", x=10**400), fila("1", calle="Otra 5")]})
+    assert (hecha.resultado[0]["nuevas"], hecha.resultado[0]["dudosas"]) == (2, 2)
+
+
+@pytest.mark.parametrize("filas", [[fila("1"), fila("2", creado=None)], [fila("1", tipo="poda")]])
+def test_la_tarea_programada_avisa_si_hay_algo_por_revisar(importa, monkeypatch, filas):
+    monkeypatch.setattr(importacion, "_fuentes", lambda: [fuente(Servidor({"features": filas}))])
+    with pytest.raises(CommandError, match="por revisar"):
+        call_command("importar_solicitudes")

@@ -38,6 +38,7 @@ def test_cancelar_conserva_la_orden_y_devuelve_las_solicitudes(client, gestion, 
     url = reverse("cancelar", args=[orden.pk])
     for vacio in ("  ", "\x00"):
         assert "Escribe por qué" in client.post(url, {"motivo": vacio}, follow=True).text
+    assert "muy largo" in client.post(url, {"motivo": "x" * 201}, follow=True).text
     r = client.post(url, {"motivo": "Se averió el vehículo"}, follow=True)
     assert "volvieron a la bandeja" in r.text and "Se averió el vehículo" in r.text
     assert len(servicios.bandeja()) == 1

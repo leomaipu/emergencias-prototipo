@@ -95,7 +95,7 @@ def _punto(geometria) -> Punto | None:
     """Los formularios enviados sin ubicar traen (0, 0), «NaN» o nada."""
     try:
         latitud, longitud = float(geometria["y"]), float(geometria["x"])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
     if not (math.isfinite(latitud) and math.isfinite(longitud)) or (abs(latitud) < 0.001 and abs(longitud) < 0.001):
         return None
@@ -124,13 +124,15 @@ class FuenteArcGis:
             for registro in self._registros(cliente, self._obtener_token(cliente)):
                 try:
                     solicitud = self._traducir(registro)
-                except (KeyError, TypeError, ValueError):
+                except (KeyError, TypeError, ValueError, OverflowError):
                     dudosas += 1
                     continue
-                if solicitud:
-                    solicitudes[solicitud.id] = solicitud
-                else:
+                if solicitud is None:
                     otras += 1
+                elif solicitud.id in solicitudes:  # el «id» configurado no es único
+                    dudosas += 1
+                else:
+                    solicitudes[solicitud.id] = solicitud
         if dudosas and not solicitudes and not otras:
             raise FuenteNoDisponible("No se pudo leer ningún registro: la capa cambió de formato.")
         return Lectura(list(solicitudes.values()), dudosas, otras)
