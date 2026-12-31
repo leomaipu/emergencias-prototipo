@@ -1,6 +1,11 @@
-// Instala la aplicación y avisa cuando HTMX no logra cargar algo.
+// Instala la aplicación, imprime la orden y avisa cuando HTMX no logra cargar algo.
 (() => {
   navigator.serviceWorker?.register("/sw.js");
+  const imprimir = document.querySelector("[data-imprimir]");
+  if (imprimir) {
+    imprimir.hidden = false;
+    imprimir.addEventListener("click", () => print());
+  }
   const aviso = document.getElementById("fallo");
   const mostrar = (texto) => { aviso.textContent = texto; aviso.hidden = false; };
   document.addEventListener("htmx:beforeRequest", () => { aviso.hidden = true; });

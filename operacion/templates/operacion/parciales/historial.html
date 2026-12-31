@@ -1,0 +1,2 @@
+<h2 class="sub">Historial</h2>
+<ol class="historial">{% for e in eventos %}<li><time datetime="{{ e.momento|date:'c' }}">{{ e.momento|date:"j M Y, H:i" }}</time><span>{{ e.texto }}{% if con_direccion and e.solicitud %} en {{ e.solicitud.direccion }}{% endif %}{% if con_orden and e.ruta %}, {{ e.ruta.codigo }}{% endif %}</span><small>{% if e.actor %}{{ e.actor.get_full_name|default:e.actor.username }}{% else %}Automático{% endif %}</small></li>{% empty %}<li>Sin movimientos todavía.</li>{% endfor %}</ol>

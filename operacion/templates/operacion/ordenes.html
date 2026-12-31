@@ -1,0 +1,9 @@
+{% extends "operacion/base.html" %}
+{% block titulo %}Órdenes de servicio{% endblock %}
+{% block contenido %}
+<div class="titular"><h1>Órdenes de servicio</h1><p>{{ pagina.paginator.count }} en total, con las terminadas y canceladas</p></div>
+<ol class="ordenes">{% for r in pagina %}
+<li><a class="tarjeta" href="{% url 'orden' r.pk %}"><span class="estado">{{ r.get_estado_display }}</span><strong>{{ r.codigo }} · {{ r.sector }}</strong><span>{{ r.aprobada|date:"j M Y, H:i" }} · {{ r.responsable.get_full_name|default:r.responsable.username }}</span><span>{{ r.total }} paradas · {{ r.sacos|default:0 }} sacos entregados</span></a></li>
+{% empty %}<li class="vacio"><h2>Todavía no hay órdenes</h2><p>Se crean al aprobar una ruta.</p><a class="boton principal" href="{% url 'rutas' %}">Ir a rutas</a></li>{% endfor %}</ol>
+{% if pagina.has_other_pages %}<nav class="paginas" aria-label="Páginas">{% if pagina.has_previous %}<a class="boton" href="?pagina={{ pagina.previous_page_number }}">Más nuevas</a>{% endif %}<span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>{% if pagina.has_next %}<a class="boton" href="?pagina={{ pagina.next_page_number }}">Más antiguas</a>{% endif %}</nav>{% endif %}
+{% endblock %}

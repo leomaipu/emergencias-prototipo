@@ -1,0 +1,44 @@
+{% extends "operacion/base.html" %}
+{% load static %}
+{% block titulo %}Orden {{ ruta.codigo }}{% endblock %}
+{% block clase %}ficha orden{% endblock %}
+{% block contenido %}
+<p class="no-imprimir"><a href="{% url 'ordenes' %}">Volver a las órdenes</a></p>
+<img class="solo-imprimir" src="{% static 'operacion/logo-maipu.svg' %}" alt="{{ municipio }}" width="190" height="64">
+<div class="titular"><h1>Orden de servicio {{ ruta.codigo }}</h1><p>{{ ruta.sector }} · {{ ruta.get_estado_display }}</p></div>
+{% if ruta.motivo_cancelacion %}<p class="aviso">Motivo de la cancelación: {{ ruta.motivo_cancelacion }}</p>{% endif %}
+<dl class="datos">
+  <div><dt>Aprobada</dt><dd>{{ ruta.aprobada|date:"j M Y, H:i" }}</dd></div>
+  <div><dt>Responsable en terreno</dt><dd>{{ ruta.responsable.get_full_name|default:ruta.responsable.username }}</dd></div>
+  <div><dt>Vehículo</dt><dd>{{ ruta.vehiculo|default:"Sin registrar" }}</dd></div>
+  <div><dt>Sale de</dt><dd>{{ origen_nombre }}</dd></div>
+  <div><dt>Carga</dt><dd>{{ sacos }} sacos</dd></div>
+  {% if ruta.kilometros is not None %}<div><dt>Recorrido</dt><dd>{{ ruta.kilometros|floatformat:1 }} km{% if ruta.minutos is not None %}, {{ ruta.minutos }} min aprox.{% endif %}</dd></div>{% endif %}
+  <div><dt>Entregados</dt><dd>{{ entregados }} sacos</dd></div>
+</dl>
+<button type="button" class="no-imprimir" data-imprimir hidden>Imprimir o guardar como PDF</button>
+<h2 class="sub">Paradas</h2>
+<ol class="detalle">{% for p in paradas %}
+<li><h3>{{ p.posicion }}. {{ p.solicitud.direccion|default:"Sin dirección escrita" }}</h3>
+  <p>{{ p.solicitud.barrio }}{% if p.solicitud.nombre %} · {{ p.solicitud.nombre }}{% endif %}{% if p.solicitud.telefono %} · {{ p.solicitud.telefono }}{% endif %}</p>
+  <p><strong>{{ p.sacos_planificados }} sacos</strong> · Prioridad {{ p.get_nivel_display|lower }}</p>
+  <ul class="hechos">{% include "operacion/parciales/riesgos.html" with r=p.solicitud.riesgos %}</ul>
+  {% if p.resultado == "entregada" %}<p class="hecho">Entregados {{ p.sacos_entregados }} sacos, {{ p.ocurrida|date:"j M, H:i" }}{% if p.foto %} · <a class="no-imprimir" href="{% url 'foto' p.pk %}">Ver foto</a>{% endif %}</p>
+  {% elif p.resultado == "no_entregada" %}<p class="hecho">No se entregó: {{ p.motivo }}</p>
+  {% else %}<p class="firma solo-imprimir">Sacos entregados: ______ &nbsp; Recibe (nombre y firma): ____________________________</p>{% endif %}
+  <details class="no-imprimir"><summary>Por qué tenía esa prioridad</summary><ul>{% for r in p.razones %}<li>{{ r }}</li>{% empty %}<li>No se evaluó al planificar.</li>{% endfor %}</ul></details></li>
+{% endfor %}</ol>
+{% if ruta.estado == "aprobada" %}
+<section class="no-imprimir cambios"><h2 class="sub">Cambios antes de salir</h2>
+<details><summary>Cambiar responsable o vehículo</summary>
+<form method="post" action="{% url 'cambiar_cuadrilla' ruta.pk %}" class="aprobar">{% csrf_token %}
+  <div class="campo"><label for="responsable">Responsable en terreno</label><select id="responsable" name="responsable" required>{% for u in equipo %}<option value="{{ u.pk }}"{% if u.pk == ruta.responsable_id %} selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="vehiculo">Vehículo</label><select id="vehiculo" name="vehiculo" required><option value="">Elige el vehículo</option>{% for v in vehiculos %}<option value="{{ v.pk }}"{% if v.pk == ruta.vehiculo_id %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+  <button>Guardar cambio</button></form></details>
+<details><summary>Cancelar la orden</summary>
+<form method="post" action="{% url 'cancelar' ruta.pk %}" class="aprobar">{% csrf_token %}
+  <div class="campo"><label for="motivo">¿Por qué se cancela?</label><input id="motivo" name="motivo" maxlength="200" required></div>
+  <p class="ayuda">Queda en el historial y sus solicitudes vuelven a la bandeja.</p><button>Cancelar orden</button></form></details></section>
+{% endif %}
+<div class="no-imprimir">{% include "operacion/parciales/historial.html" with con_direccion=True %}</div>
+{% endblock %}

@@ -44,7 +44,7 @@ Este repositorio es público: solo datos inventados, y ningún secreto ni direcc
 | Carpeta | Contiene | Puede depender de |
 | --- | --- | --- |
 | `nucleo/` | Reglas y casos de uso, Python puro | nada (una prueba lo exige) |
-| `adaptadores/` | Cliente del optimizador | `nucleo` |
+| `adaptadores/` | Clientes del optimizador y de ArcGIS | `nucleo` |
 | `operacion/` | Django: modelos, permisos, pantallas | los anteriores |
 | `proyecto/` | Configuración por variables de entorno | — |
 
@@ -76,6 +76,41 @@ app antes de iniciar la primera ruta. Falta probarlo en un iPhone real.
 **Límites:** aprobar e iniciar la ruta necesitan señal. El envío ocurre con la app abierta. Para instalarla en un teléfono
 hace falta HTTPS: en `127.0.0.1` solo se prueba en este equipo.
 
+## Solicitudes repetidas
+
+La bandeja marca **«Posible repetida»** cuando dos solicitudes tienen la misma dirección completa y se pidieron con 7 días o
+menos de diferencia. El sistema solo sugiere; en la ficha, una persona de la oficina decide:
+
+- **Es la misma:** queda una sola entrega, con los riesgos de ambas. Se puede deshacer.
+- **Son distintas:** no se vuelve a preguntar. Ocurre cuando en una casa viven varias familias.
+
+El teléfono igual aumenta la confianza, pero no es requisito. La cercanía no se usa: vecinos de un edificio no son
+repetidos. Mientras nadie decida, no se pueden planificar juntas.
+
+## Orden de servicio
+
+Al aprobar una ruta se elige responsable y vehículo, y pasa a ser una orden con folio (`OS-0001`). La orden conserva la
+prioridad y sus razones tal como estaban ese día, se imprime o guarda como PDF y **nunca se borra**. Antes de salir se
+puede cambiar la cuadrilla o cancelar con un motivo: las solicitudes vuelven a la bandeja. Los vehículos se administran en
+`/admin/`.
+
+## Conexiones opcionales
+
+Ambas vienen apagadas. Se configuran con `cp .env.servicios.example .env.servicios`; el archivo explica cada variable.
+
+**Importar desde ArcGIS.** Aparece el botón «Traer solicitudes nuevas» en la bandeja. Para una tarea programada:
+`docker compose exec web python manage.py importar_solicitudes` (termina con error si alguna fuente falla).
+
+- Exige credencial: sin ella no consulta, aunque la capa responda a cualquiera. Solo pide los campos configurados.
+- Repetirla no duplica. Solo actualiza solicitudes pendientes; lo que ya está en una orden o decidió una persona no cambia.
+- Un registro ilegible se cuenta y se informa; no se adivina. Si el punto falta o cae fuera de la comuna, usa el centro del
+  barrio y lo marca como aproximado.
+
+**Ingresar con la cuenta de red.** Usa la librería [`ingreso-directorio`](https://github.com/leomaipu/ingreso-directorio).
+La CA del dominio va en `certificados/`. Quien entra por primera vez no ve nada hasta que se le asigna el grupo `gestion` o
+`terreno` en `/admin/`. Las cuentas locales siguen sirviendo si el directorio no responde. Si Valkey cae, no se consulta al
+directorio: sin tope de intentos se podría bloquear la cuenta de Windows de una persona.
+
 ## Pruebas
 
 ```bash
@@ -89,14 +124,20 @@ docker run --rm --network emergencias-pruebas -v "$PWD:/app:z" -w /app \
 docker stop ep-bd ep-valkey; docker network rm emergencias-pruebas
 ```
 
+Las pruebas con directorio encendido se saltan si no hay uno. Para correrlas, levantar el Samba de
+`ingreso-directorio/pruebas/samba-ad` en la misma red, definir las variables `DIRECTORIO_*` y ejecutar solo
+`pytest pruebas/test_ingreso.py`.
+
 ## Qué falta para producción
 
-- Ingreso con el directorio municipal (`ingreso-directorio`); hoy usa cuentas locales.
+- Credencial de las capas de ArcGIS y prueba contra ellas: hasta ahora solo se probó con respuestas inventadas.
+- Cuenta de servicio y grupo en el Active Directory municipal: hasta ahora solo se probó con uno de pruebas.
+- Traspasar una ruta ya iniciada a otra persona. Hoy solo se cambia la cuadrilla antes de salir.
 - Detrás de HAProxy, `PROXIES_DE_CONFIANZA=1`; con 0, todos los vecinos compartirían el mismo tope de solicitudes.
 - Vigilar «Valkey no responde» en los registros: si cae, la app sigue atendiendo, pero sin topes de intentos.
 - Ajustar la bandeja con texto al 200 % en pantallas de 320 px (desborda 48 px).
 - PgBouncer y base de datos en su contenedor aparte, según la regla del departamento. El código ya es compatible.
 - Ubicar la dirección exacta: hoy usa el centro del barrio y lo marca «por confirmar».
-- Aviso al vecino por correo (`maipu-correo`), detección de duplicados, orden de servicio e historial consultable.
+- Aviso al vecino por correo (`maipu-correo`).
 - Probar «Abrir en mapas» en iPhone (usa enlaces `geo:`) y la app con lector de pantalla y teléfonos reales.
 - Plazo de conservación de datos y fotos, errores a GlitchTip, respaldo.

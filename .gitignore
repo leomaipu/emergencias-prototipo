@@ -8,3 +8,7 @@ capturas/
 .ruff_cache/
 .pytest_cache/
 *.dump
+.env.*
+!.env*.example
+certificados/*
+!certificados/.gitkeep

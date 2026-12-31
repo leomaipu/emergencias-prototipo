@@ -24,6 +24,7 @@
     {% if es_gestion %}
     <a href="{% url 'bandeja' %}"{% if request.resolver_match.url_name == 'bandeja' %} aria-current="page"{% endif %}>Bandeja</a>
     <a href="{% url 'rutas' %}"{% if request.resolver_match.url_name == 'rutas' %} aria-current="page"{% endif %}>Rutas</a>
+    <a href="{% url 'ordenes' %}"{% if request.resolver_match.url_name == 'ordenes' or request.resolver_match.url_name == 'orden' %} aria-current="page"{% endif %}>Órdenes</a>
     {% endif %}
     {% if es_terreno %}<a href="{% url 'mis_rutas' %}"{% if request.resolver_match.url_name == 'mis_rutas' %} aria-current="page"{% endif %}>Mis rutas</a>{% endif %}
     <form method="post" action="{% url 'salir' %}">{% csrf_token %}<button class="enlace">Salir</button></form>

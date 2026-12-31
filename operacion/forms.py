@@ -4,8 +4,9 @@ from django import forms
 from django.contrib.auth.models import User
 from django.utils.dateparse import parse_datetime
 
+from nucleo.textos import telefono_chileno
 from operacion import mapa
-from operacion.models import Solicitud
+from operacion.models import Solicitud, Vehiculo
 from operacion.permisos import TERRENO
 from operacion.servicios import MOTIVOS
 
@@ -41,24 +42,25 @@ class SolicitudForm(forms.ModelForm):
         return direccion
 
     def clean_telefono(self):
-        digitos = re.sub(r"[^0-9]", "", self.cleaned_data["telefono"])
-        digitos = digitos.removeprefix("56") if len(digitos) > 9 else digitos
-        if not re.fullmatch(r"[2-9][0-9]{8}", digitos):
-            raise forms.ValidationError("Escribe los 9 dígitos, por ejemplo 9 1234 5678.")
-        return f"+56{digitos}"
+        if telefono := telefono_chileno(self.cleaned_data["telefono"]):
+            return telefono
+        raise forms.ValidationError("Escribe los 9 dígitos, por ejemplo 9 1234 5678.")
 
     @property
     def es_robot(self) -> bool:
         return bool(self.data.get("sitio"))
 
 
-class AprobarForm(forms.Form):
+class CuadrillaForm(forms.Form):
     responsable = forms.ModelChoiceField(
         User.objects.none(), error_messages={"required": "Elige a la persona responsable."})
+    vehiculo = forms.ModelChoiceField(
+        Vehiculo.objects.none(), error_messages={"required": "Elige el vehículo."})
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["responsable"].queryset = equipo_de_terreno()
+        self.fields["vehiculo"].queryset = Vehiculo.objects.filter(activo=True)
 
 
 class ParadaForm(forms.Form):

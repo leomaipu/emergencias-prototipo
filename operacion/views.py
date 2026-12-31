@@ -3,16 +3,17 @@ from uuid import UUID
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum
+from django.core.paginator import Paginator
+from django.db.models import Count, Sum
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from nucleo.dominio import Conflicto, ErrorDeNegocio, PlanificadorNoDisponible
-from operacion import limites, mapa, pwa, servicios
-from operacion.forms import AprobarForm, ParadaForm, SolicitudForm, equipo_de_terreno
-from operacion.models import Parada, Ruta, Solicitud
+from operacion import importacion, limites, mapa, pwa, repetidas, servicios
+from operacion.forms import CuadrillaForm, ParadaForm, SolicitudForm, equipo_de_terreno
+from operacion.models import Evento, Importacion, Parada, Ruta, Solicitud, Vehiculo
 from operacion.permisos import GESTION, TERRENO, exige, tiene
 
 
@@ -78,12 +79,16 @@ def _marcadores(solicitudes) -> list[dict]:
 def bandeja(peticion):
     barrio = peticion.GET.get("barrio", "")
     solicitudes = servicios.bandeja(barrio)
+    parecidas = repetidas.sugeridas()
+    for s in solicitudes:
+        s.parecidas = len(parecidas.get(s.pk, []))
     contexto = {
-        "solicitudes": solicitudes, "barrio": barrio, "marcadores": _marcadores(solicitudes), "capas": mapa.capas(),
+        "solicitudes": solicitudes, "importa": importacion.configurada(), "ultima": Importacion.objects.first(),
+        "barrio": barrio, "marcadores": _marcadores(solicitudes), "capas": mapa.capas(),
         "encuadre": mapa.encuadre([(s.latitud, s.longitud) for s in solicitudes if s.punto]),
         "barrios": sorted(set(Solicitud.objects.filter(estado=Solicitud.Estado.PENDIENTE)
                               .values_list("barrio", flat=True))),
-        "vehiculos": settings.OPERACION["VEHICULOS"],
+        "vehiculos": Vehiculo.objects.filter(activo=True).count(),
     }
     plantilla = "operacion/parciales/lista.html" if _es_parcial(peticion) else "operacion/bandeja.html"
     return render(peticion, plantilla, contexto)
@@ -96,11 +101,22 @@ def _identificadores(peticion) -> set[str]:
         raise ErrorDeNegocio("La selección no es válida. Actualiza la bandeja.") from error
 
 
+def _exigir_sin_repetidas(ids: set[str]) -> None:
+    """Dos solicitudes de la misma casa en una selección serían dos entregas: alguien debe decidir primero."""
+    for una, sugerencias in repetidas.sugeridas().items():
+        for s in sugerencias:
+            if {str(una), str(s.otra.pk)} <= ids:
+                raise ErrorDeNegocio(f"Elegiste dos solicitudes que parecen la misma ({s.otra.direccion}). "
+                                     "Revisa «Posible repetida» antes de proponer rutas.")
+
+
 @exige(GESTION)
 @require_POST
 def planificar(peticion):
     try:
-        _, sin_asignar = servicios.proponer_rutas(_identificadores(peticion), peticion.user)
+        ids = _identificadores(peticion)
+        _exigir_sin_repetidas(ids)
+        _, sin_asignar = servicios.proponer_rutas(ids, peticion.user)
     except ErrorDeNegocio as error:
         messages.error(peticion, str(error))
         return redirect("bandeja")
@@ -131,27 +147,32 @@ def _con_dibujo(rutas) -> tuple[list[Ruta], str]:
 @require_GET
 def rutas(peticion):
     lista, encuadre = _con_dibujo(list(
-        Ruta.objects.exclude(estado=Ruta.Estado.TERMINADA).select_related("responsable")
+        Ruta.objects.exclude(estado__in=Ruta.CERRADAS).select_related("responsable", "vehiculo")
         .prefetch_related("paradas__solicitud")))
     ox, oy = mapa.proyectar(*settings.OPERACION["ORIGEN"])
     return render(peticion, "operacion/rutas.html", {
         "rutas": lista, "capas": mapa.capas(), "encuadre": encuadre, "origen": {"x": ox, "y": oy},
         "origen_nombre": settings.OPERACION["ORIGEN_NOMBRE"], "equipo": equipo_de_terreno(),
+        "vehiculos": Vehiculo.objects.filter(activo=True),
         "capacidad": settings.OPERACION["CAPACIDAD_SACOS"],
         "terminadas": Ruta.objects.filter(estado=Ruta.Estado.TERMINADA).count(),
         "entregados": Parada.objects.aggregate(t=Sum("sacos_entregados"))["t"] or 0,
     })
 
 
+def _cuadrilla(peticion) -> tuple:
+    formulario = CuadrillaForm(peticion.POST)
+    if not formulario.is_valid():
+        raise ErrorDeNegocio(next(iter(formulario.errors.values()))[0])
+    return formulario.cleaned_data["responsable"], formulario.cleaned_data["vehiculo"]
+
+
 @exige(GESTION)
 @require_POST
 def aprobar(peticion, ruta_id: int):
-    formulario = AprobarForm(peticion.POST)
     try:
-        if not formulario.is_valid():
-            raise ErrorDeNegocio(next(iter(formulario.errors.values()))[0])
-        ruta = servicios.aprobar(ruta_id, formulario.cleaned_data["responsable"], peticion.user)
-        messages.success(peticion, f"Ruta {ruta.codigo} asignada a {ruta.responsable.get_full_name()}.")
+        ruta = servicios.aprobar(ruta_id, *_cuadrilla(peticion), peticion.user)
+        messages.success(peticion, f"Orden {ruta.codigo} asignada a {ruta.responsable.get_full_name()}.")
     except Ruta.DoesNotExist as error:
         raise Http404 from error
     except ErrorDeNegocio as error:
@@ -172,12 +193,116 @@ def descartar(peticion, ruta_id: int):
     return redirect("rutas")
 
 
+@exige(GESTION)
+@require_GET
+def ordenes(peticion):
+    """Historial: toda orden aprobada, también las terminadas y canceladas."""
+    lista = Ruta.objects.filter(folio__isnull=False).select_related("responsable", "vehiculo").annotate(
+        sacos=Sum("paradas__sacos_entregados"), total=Count("paradas")).order_by("-folio")
+    pagina = Paginator(lista, 25).get_page(peticion.GET.get("pagina"))
+    return render(peticion, "operacion/ordenes.html", {"pagina": pagina})
+
+
+@exige(GESTION)
+@require_GET
+def orden(peticion, ruta_id: int):
+    ruta = get_object_or_404(Ruta.objects.select_related("responsable", "vehiculo"), pk=ruta_id, folio__isnull=False)
+    paradas = list(ruta.paradas.select_related("solicitud").prefetch_related("solicitud__repetidas"))
+    return render(peticion, "operacion/orden.html", {
+        "ruta": ruta, "paradas": paradas, "sacos": sum(p.sacos_planificados for p in paradas),
+        "entregados": sum(p.sacos_entregados or 0 for p in paradas),
+        "origen_nombre": settings.OPERACION["ORIGEN_NOMBRE"],
+        "eventos": Evento.objects.filter(ruta=ruta).select_related("actor", "solicitud"),
+        "equipo": equipo_de_terreno(), "vehiculos": Vehiculo.objects.filter(activo=True)})
+
+
+def _cambiar_orden(peticion, ruta_id: int, cambio, exito: str):
+    try:
+        cambio()
+        messages.success(peticion, exito)
+    except Ruta.DoesNotExist as error:
+        raise Http404 from error
+    except ErrorDeNegocio as error:
+        messages.error(peticion, str(error))
+    return redirect("orden", ruta_id=ruta_id)
+
+
+@exige(GESTION)
+@require_POST
+def cambiar_cuadrilla(peticion, ruta_id: int):
+    return _cambiar_orden(peticion, ruta_id, lambda: servicios.cambiar_cuadrilla(
+        ruta_id, *_cuadrilla(peticion), peticion.user), "Cuadrilla actualizada.")
+
+
+@exige(GESTION)
+@require_POST
+def cancelar(peticion, ruta_id: int):
+    return _cambiar_orden(peticion, ruta_id, lambda: servicios.cancelar(
+        ruta_id, peticion.POST.get("motivo", ""), peticion.user),
+        "Orden cancelada. Sus solicitudes volvieron a la bandeja.")
+
+
+@exige(GESTION)
+@require_GET
+def solicitud(peticion, solicitud_id: UUID):
+    ficha = get_object_or_404(
+        Solicitud.objects.select_related("principal").prefetch_related("repetidas"), pk=solicitud_id)
+    return render(peticion, "operacion/solicitud.html", {
+        "s": ficha, "sugerencias": repetidas.sugeridas().get(ficha.pk, []),
+        "paradas": ficha.paradas.select_related("ruta"),
+        "eventos": Evento.objects.filter(solicitud=ficha).select_related("actor", "ruta")})
+
+
+@exige(GESTION)
+@require_POST
+def decidir_repetida(peticion, solicitud_id: UUID):
+    decision = peticion.POST.get("decision")
+    try:
+        otra = UUID(peticion.POST.get("otra", ""))
+        if decision == "unir":
+            repetidas.unir(solicitud_id, otra, peticion.user)
+            messages.success(peticion, "Quedaron unidas: se hará una sola entrega.")
+            return redirect("solicitud", solicitud_id=otra)
+        elif decision == "distintas":
+            repetidas.marcar_distintas(solicitud_id, otra, peticion.user)
+            messages.success(peticion, "Seguirán por separado.")
+        elif decision == "separar":
+            repetidas.separar(otra, peticion.user)
+            messages.success(peticion, "Separadas. La solicitud volvió a la bandeja.")
+        else:
+            raise ValueError
+    except ValueError:
+        messages.error(peticion, "No entendimos la decisión. Vuelve a intentarlo.")
+    except ErrorDeNegocio as error:
+        messages.error(peticion, str(error))
+    return redirect("solicitud", solicitud_id=solicitud_id)
+
+
+@exige(GESTION)
+@require_POST
+def importar(peticion):
+    try:
+        hecha = importacion.importar(peticion.user)
+    except ErrorDeNegocio as error:
+        messages.error(peticion, str(error))
+        return redirect("bandeja")
+    nuevas = sum(r.get("nuevas", 0) for r in hecha.resultado)
+    messages.success(peticion, f"Importación terminada: {nuevas} solicitudes nuevas.")
+    for r in hecha.resultado:
+        if "falla" in r:
+            messages.error(peticion, f"{r['fuente']}: {r['falla']}")
+        elif r["dudosas"]:
+            messages.warning(peticion, f"{r['fuente']}: {r['dudosas']} registros no se pudieron leer.")
+    return redirect("bandeja")
+
+
 # --- Terreno -----------------------------------------------------------------------------------------
 
 @exige(TERRENO)
 @require_GET
 def mis_rutas(peticion):
-    propias = Ruta.objects.filter(responsable=peticion.user).exclude(estado=Ruta.Estado.SUGERIDA)
+    propias = Ruta.objects.filter(responsable=peticion.user).exclude(
+        estado__in=[Ruta.Estado.SUGERIDA, Ruta.Estado.CANCELADA])
     respuesta = render(peticion, "operacion/mis_rutas.html", {
         "activas": propias.exclude(estado=Ruta.Estado.TERMINADA).prefetch_related("paradas"),
         "terminadas": propias.filter(estado=Ruta.Estado.TERMINADA)[:10]})
@@ -186,7 +311,7 @@ def mis_rutas(peticion):
 
 
 def _contexto_terreno(ruta: Ruta, **extra) -> dict:
-    paradas = list(ruta.paradas.select_related("solicitud"))
+    paradas = list(ruta.paradas.select_related("solicitud").prefetch_related("solicitud__repetidas"))
     pendientes = [p for p in paradas if p.resultado == Parada.Resultado.PENDIENTE]
     entregados = sum(p.sacos_entregados or 0 for p in paradas)
     quedan = settings.OPERACION["CAPACIDAD_SACOS"] - entregados

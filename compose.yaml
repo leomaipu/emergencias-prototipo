@@ -5,6 +5,7 @@ name: emergencias-prototipo
 x-web: &web
   build: .
   image: emergencias-prototipo/web:${ETIQUETA:-local}
+  env_file: [{path: .env.servicios, required: false}]
   environment: &entorno
     DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?copia .env.example a .env}
     DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-127.0.0.1,localhost}
@@ -15,7 +16,6 @@ x-web: &web
     VALKEY_URL: redis://valkey:6379/0
     PLANIFICADOR_URL: http://planificador:8000
     PROXIES_DE_CONFIANZA: ${PROXIES_DE_CONFIANZA:-0}
-    VEHICULOS: ${VEHICULOS:-2}
     ORIGEN_NOMBRE: ${ORIGEN_NOMBRE:-Depósito municipal}
     ORIGEN_LATITUD: ${ORIGEN_LATITUD:--33.5100}
     ORIGEN_LONGITUD: ${ORIGEN_LONGITUD:--70.7600}
@@ -49,7 +49,7 @@ services:
     tmpfs: ["/tmp"]
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
-    volumes: ["fotos:/fotos"]
+    volumes: ["fotos:/fotos", "./certificados:/certificados:ro,z"]
     ports: ["127.0.0.1:${PUERTO:-8090}:8000"]
     depends_on:
       preparar: {condition: service_completed_successfully}
