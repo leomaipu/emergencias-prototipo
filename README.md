@@ -144,3 +144,8 @@ Las pruebas con directorio encendido se saltan si no hay uno. Para correrlas, le
 - Aviso al vecino por correo (`maipu-correo`).
 - Probar «Abrir en mapas» en iPhone (usa enlaces `geo:`) y la app con lector de pantalla y teléfonos reales.
 - Plazo de conservación de datos y fotos, errores a GlitchTip, respaldo.
+
+## Licencia
+
+Apache-2.0 (`LICENSE`, `NOTICE`). © 2026 Municipalidad de Maipú – DITEC. `NOTICE` detalla las obras de terceros. La licencia
+no cubre el logotipo municipal ni el sistema original de la Universidad de Chile, que no está en este repositorio.
