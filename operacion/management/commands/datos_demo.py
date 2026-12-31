@@ -44,4 +44,10 @@ class Command(BaseCommand):
                 latitud=latitud + azar.uniform(-0.004, 0.004), longitud=longitud + azar.uniform(-0.004, 0.004),
                 agua_dentro=n % 5 == 0, aguas_servidas=n == 10, electrodependiente=n % 6 == 1,
                 movilidad_reducida=n % 4 == 2)
-        self.stdout.write("Listo: 14 solicitudes y 3 cuentas (gestion, terreno1, terreno2).")
+        # Una repetida, para mostrar la sugerencia: la misma casa, escrita de otra forma y con otro teléfono
+        primera = Solicitud.objects.get(nombre="Persona de ejemplo 3")
+        Solicitud.objects.create(
+            creada=timezone.now(), nombre="Persona de ejemplo 15", telefono="+56900000099",
+            direccion=primera.direccion.upper(), barrio=primera.barrio, latitud=primera.latitud,
+            longitud=primera.longitud, electrodependiente=True)
+        self.stdout.write("Listo: 15 solicitudes y 3 cuentas (gestion, terreno1, terreno2).")

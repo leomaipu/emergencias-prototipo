@@ -10,7 +10,7 @@ from PIL import Image
 
 from nucleo.dominio import Nivel, ParadaSugerida, Plan, PlanificadorNoDisponible, Prioridad, RutaSugerida
 from operacion import servicios
-from operacion.models import Solicitud
+from operacion.models import Solicitud, Vehiculo
 
 
 class PlanificadorFalso:
@@ -65,6 +65,11 @@ def otro_terreno(db):
 
 
 @pytest.fixture
+def vehiculo(db):
+    return Vehiculo.objects.get_or_create(nombre="Vehículo 1")[0]
+
+
+@pytest.fixture
 def solicitud(db):
     def crear(horas=2, **datos):
         base = {"nombre": "Persona de ejemplo", "telefono": "+56900000000", "direccion": "Calle Ejemplo 1",
@@ -83,8 +88,8 @@ def foto():
 
 
 @pytest.fixture
-def ruta_en_curso(gestion, terreno, solicitud):
+def ruta_en_curso(gestion, terreno, solicitud, vehiculo):
     ids = [str(solicitud(direccion=f"Calle Ejemplo {n}").pk) for n in (1, 2)]
     [ruta], _ = servicios.proponer_rutas(ids, gestion)
-    servicios.aprobar(ruta.pk, terreno, gestion)
+    servicios.aprobar(ruta.pk, terreno, vehiculo, gestion)
     return servicios.iniciar(ruta.pk, terreno)

@@ -1,6 +1,7 @@
 import re
 import threading
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 from django.contrib.auth.models import User
@@ -58,7 +59,9 @@ def test_pedir_no_solicita_rut(client, db):
 # --- Permisos
 
 RUTAS_OFICINA = [("get", "bandeja", []), ("get", "rutas", []), ("post", "planificar", []), ("post", "aprobar", [1]),
-                 ("post", "descartar", [1])]
+                 ("post", "descartar", [1]), ("get", "ordenes", []), ("get", "orden", [1]),
+                 ("post", "cambiar_cuadrilla", [1]), ("post", "cancelar", [1]), ("get", "solicitud", [UUID(int=1)]),
+                 ("post", "decidir_repetida", [UUID(int=1)]), ("post", "importar", [])]
 RUTAS_TERRENO = [("get", "mis_rutas", []), ("get", "terreno", [1]), ("post", "iniciar", [1]),
                  ("post", "registrar", [1])]
 
@@ -131,10 +134,10 @@ def test_descartar_devuelve_a_la_bandeja(gestion, solicitud):
     assert s.estado == "pendiente" and Evento.objects.filter(accion="ruta_descartada").exists()
 
 
-def test_aprobar_exige_persona_de_terreno(gestion, solicitud):
+def test_aprobar_exige_persona_de_terreno(gestion, solicitud, vehiculo):
     [ruta], _ = servicios.proponer_rutas([str(solicitud().pk)], gestion)
     with pytest.raises(ErrorDeNegocio):
-        servicios.aprobar(ruta.pk, gestion, gestion)
+        servicios.aprobar(ruta.pk, gestion, vehiculo, gestion)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -237,17 +240,18 @@ def test_usuario_sin_perfil(client, db):
 
 # --- Flujo por HTTP, de la bandeja al terreno
 
-def test_flujo_de_oficina_a_terreno(client, gestion, terreno, solicitud):
+def test_flujo_de_oficina_a_terreno(client, gestion, terreno, solicitud, vehiculo):
     ids = [solicitud(direccion=f"Calle Ejemplo {n}").pk for n in (1, 2)]
     entrar(client, gestion)
     pagina = client.post(reverse("planificar"), {"solicitud": ids}, follow=True).text
     ruta = Ruta.objects.get()
-    assert ruta.codigo in pagina and "Aprobar ruta" in pagina and "4,2" in pagina
+    assert ruta.codigo in pagina and "Aprobar y crear orden" in pagina and "4,2" in pagina
+    cuadrilla = {"responsable": terreno.pk, "vehiculo": vehiculo.pk}
     sin_persona = client.post(reverse("aprobar", args=[ruta.pk]), {}, follow=True)
     assert "Elige a la persona responsable" in sin_persona.text
-    aprobada = client.post(reverse("aprobar", args=[ruta.pk]), {"responsable": terreno.pk}, follow=True)
-    assert "A cargo de" in aprobada.text
-    repetida = client.post(reverse("aprobar", args=[ruta.pk]), {"responsable": terreno.pk}, follow=True)
+    aprobada = client.post(reverse("aprobar", args=[ruta.pk]), cuadrilla, follow=True)
+    assert "A cargo de" in aprobada.text and "OS-0001" in aprobada.text
+    repetida = client.post(reverse("aprobar", args=[ruta.pk]), cuadrilla, follow=True)
     assert "no admite este cambio" in repetida.text
     entrar(client, terreno)
     assert ruta.sector in client.get("/", follow=True).text
@@ -288,7 +292,7 @@ def test_datos_demo_no_pisa_datos(db, monkeypatch, capsys):
     monkeypatch.setenv("DEMO_CLAVE", "x")
     call_command("datos_demo")
     call_command("datos_demo")
-    assert Solicitud.objects.count() == 14 and "no se cambia nada" in capsys.readouterr().out
+    assert Solicitud.objects.count() == 15 and "no se cambia nada" in capsys.readouterr().out
 
 
 def test_salud_y_entrada(client, db):
@@ -405,7 +409,7 @@ def test_errores_en_espanol_y_con_marca(client, gestion, rf):
 
 def test_tope_de_solicitudes_por_plan(client, gestion, solicitud, monkeypatch):
     monkeypatch.setattr("nucleo.casos.MAXIMO_POR_PLAN", 1)
-    ids = [solicitud().pk, solicitud().pk]
+    ids = [solicitud().pk, solicitud(direccion="Otra 2").pk]
     assert "como máximo 1" in entrar(client, gestion).post(
         reverse("planificar"), {"solicitud": ids}, follow=True).text
 

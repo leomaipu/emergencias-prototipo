@@ -15,6 +15,10 @@ class Nivel(StrEnum):
     def orden(self) -> int:
         return list(Nivel).index(self)
 
+    @property
+    def nombre(self) -> str:
+        return ("Crítica", "Alta", "Media", "Baja", "Sin evaluar")[self.orden]
+
 
 @dataclass(frozen=True, slots=True)
 class Punto:
@@ -30,6 +34,9 @@ class Riesgos:
     aguas_servidas: bool = False
     electrodependiente: bool = False
     movilidad_reducida: bool = False
+
+    def __or__(self, otros: "Riesgos") -> "Riesgos":
+        return Riesgos(*(getattr(self, c) or getattr(otros, c) for c in self.__slots__))
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,3 +114,31 @@ def momento_creible(declarado: datetime | None, ahora: datetime, desde: datetime
     if declarado is None or not desde <= declarado <= ahora + timedelta(minutes=5):
         return ahora
     return min(declarado, ahora)
+
+
+@dataclass(frozen=True, slots=True)
+class SolicitudExterna:
+    """Una solicitud leída de otro sistema, ya traducida a nuestro vocabulario."""
+
+    id: str
+    registrada: datetime  # la pone el otro sistema: es confiable
+    creada: datetime  # la que declaró la persona, si es creíble
+    direccion: str
+    barrio: str
+    nombre: str
+    telefono: str
+    punto: Punto | None
+    riesgos: Riesgos
+
+
+@dataclass(frozen=True, slots=True)
+class Lectura:
+    """Todo registro leído queda en una de las tres cuentas: nada se descarta en silencio."""
+
+    solicitudes: list[SolicitudExterna]
+    dudosas: int = 0  # no se pudieron entender
+    otras: int = 0  # piden otra cosa
+
+
+class FuenteNoDisponible(Exception):
+    """El sistema externo no respondió, rechazó la credencial o cambió su formato. El mensaje no lleva datos."""

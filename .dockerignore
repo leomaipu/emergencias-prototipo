@@ -5,3 +5,5 @@ staticfiles
 .git
 pruebas
 capturas
+.env.*
+certificados

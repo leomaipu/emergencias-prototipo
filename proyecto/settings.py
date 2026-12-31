@@ -1,6 +1,11 @@
 """Configuración. Todo lo que cambia entre ambientes viene de variables de entorno."""
 import os
+from datetime import date
 from pathlib import Path
+
+from ingreso_directorio.django.ajustes import ajustes_desde_entorno, backends_de_autenticacion
+
+from adaptadores.arcgis import Credencial, leer_capas
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -22,7 +27,7 @@ PROXIES_DE_CONFIANZA = int(os.environ.get("PROXIES_DE_CONFIANZA", "0"))  # salto
 
 INSTALLED_APPS = [
     "django.contrib.admin", "django.contrib.auth", "django.contrib.contenttypes", "django.contrib.sessions",
-    "django.contrib.messages", "django.contrib.staticfiles", "operacion",
+    "django.contrib.messages", "django.contrib.staticfiles", "ingreso_directorio.django", "operacion",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -64,7 +69,22 @@ CACHES = {"default": {
     "BACKEND": "adaptadores.cache_tolerante.CacheTolerante",
     "LOCATION": os.environ.get("VALKEY_URL", "redis://valkey:6379/0"),
     "OPTIONS": {"socket_timeout": 1, "socket_connect_timeout": 1},
+}, "directorio": {
+    # Tope de intentos contra el Active Directory. Aquí no se tolera que Valkey falle: sin tope no se consulta al AD.
+    "BACKEND": "django.core.cache.backends.redis.RedisCache",
+    "LOCATION": os.environ.get("VALKEY_URL", "redis://valkey:6379/0"),
+    "KEY_PREFIX": "directorio",
+    "OPTIONS": {"socket_timeout": 1, "socket_connect_timeout": 1},
 }}
+
+# Ingreso con la cuenta de red. Apagado por defecto: solo entran las cuentas locales.
+INGRESO_DIRECTORIO = ajustes_desde_entorno({"DIRECTORIO_CACHE": "directorio"} | dict(os.environ))
+AUTHENTICATION_BACKENDS = backends_de_autenticacion(INGRESO_DIRECTORIO)
+LOGGING = {
+    "version": 1, "disable_existing_loggers": False,
+    "handlers": {"consola": {"class": "logging.StreamHandler"}},
+    "loggers": {"ingreso_directorio": {"handlers": ["consola"], "level": "INFO", "propagate": False}},
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": f"django.contrib.auth.password_validation.{v}"}
@@ -107,10 +127,19 @@ OPERACION = {
     "PLANIFICADOR_SEGUNDOS": float(os.environ.get("PLANIFICADOR_SEGUNDOS", "20")),
     "PRIORIDAD_SEGUNDOS": float(os.environ.get("PRIORIDAD_SEGUNDOS", "3")),
     "CAPACIDAD_SACOS": int(os.environ.get("CAPACIDAD_SACOS", "150")),
-    "VEHICULOS": int(os.environ.get("VEHICULOS", "2")),
     "ORIGEN_NOMBRE": os.environ.get("ORIGEN_NOMBRE", "Depósito municipal"),
     "ORIGEN": (float(os.environ.get("ORIGEN_LATITUD", "-33.5100")),
                float(os.environ.get("ORIGEN_LONGITUD", "-70.7600"))),
     "HORAS_SIN_CONEXION": int(os.environ.get("HORAS_SIN_CONEXION", "12")),  # vida de una ruta en el teléfono
     "SOLICITUDES_POR_HORA": int(os.environ.get("SOLICITUDES_POR_HORA", "30")),
+}
+
+# Fuentes externas. Ver .env.example: las direcciones de las capas nunca se escriben en este repositorio.
+ARCGIS = {
+    "CAPAS": leer_capas(os.environ.get("ARCGIS_FUENTES", "")),
+    "CREDENCIAL": Credencial(
+        token=os.environ.get("ARCGIS_TOKEN", ""), cliente=os.environ.get("ARCGIS_CLIENTE", ""),
+        secreto=os.environ.get("ARCGIS_SECRETO", ""),
+        portal=os.environ.get("ARCGIS_PORTAL") or "https://www.arcgis.com"),
+    "DESDE": date.fromisoformat(os.environ["ARCGIS_DESDE"]) if os.environ.get("ARCGIS_DESDE") else None,
 }

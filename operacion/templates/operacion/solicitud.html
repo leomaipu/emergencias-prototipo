@@ -1,0 +1,44 @@
+{% extends "operacion/base.html" %}
+{% block titulo %}Solicitud{% endblock %}
+{% block clase %}ficha{% endblock %}
+{% block contenido %}
+<p><a href="{% url 'bandeja' %}">Volver a la bandeja</a></p>
+<div class="titular"><h1>{{ s.direccion|default:"Sin dirección escrita" }}</h1><p>{{ s.barrio|default:"Barrio sin informar" }} · {{ s.get_estado_display }}</p></div>
+{% if s.principal %}
+<div class="aviso"><p>Está unida a <a href="{% url 'solicitud' s.principal_id %}">{{ s.principal.direccion }}</a>. Se hará una sola entrega.</p>
+<form method="post" action="{% url 'decidir_repetida' s.pk %}">{% csrf_token %}<input type="hidden" name="otra" value="{{ s.pk }}"><button name="decision" value="separar">Separar y devolver a la bandeja</button></form></div>
+{% endif %}
+<dl class="datos">
+  <div><dt>Pedida</dt><dd>{{ s.creada|date:"j M Y, H:i" }}</dd></div>
+  <div><dt>Nombre</dt><dd>{{ s.nombre|default:"Sin informar" }}</dd></div>
+  <div><dt>Teléfono</dt><dd>{% if s.telefono %}<a href="tel:{{ s.telefono }}">{{ s.telefono }}</a>{% else %}Sin informar{% endif %}</dd></div>
+  <div><dt>Origen</dt><dd>{% if s.fuente %}Importada{% else %}Formulario del vecino{% endif %}</dd></div>
+  <div><dt>Ubicación</dt><dd>{% if not s.punto %}Sin punto en el mapa: no puede entrar en una ruta{% elif s.ubicacion_aproximada %}Aproximada, al centro del barrio{% else %}Con punto en el mapa{% endif %}</dd></div>
+  {% for p in paradas %}<div><dt>Orden</dt><dd>{% if p.ruta.folio %}<a href="{% url 'orden' p.ruta_id %}">{{ p.ruta.codigo }}</a>{% else %}{{ p.ruta.codigo }}{% endif %} · {{ p.ruta.get_estado_display }}</dd></div>{% endfor %}
+</dl>
+<ul class="hechos">{% include "operacion/parciales/riesgos.html" with r=s.riesgos %}</ul>
+
+{% if sugerencias %}
+<section id="parecidas" aria-labelledby="t-parecidas"><h2 class="sub" id="t-parecidas">¿Es la misma solicitud?</h2>
+<p class="ayuda">Tienen la misma dirección y se pidieron con 7 días o menos de diferencia. Si en la casa viven varias familias, son distintas.</p>
+{% for g in sugerencias %}
+<article class="parecida">
+  <h3><a href="{% url 'solicitud' g.otra.pk %}">{{ g.otra.direccion }}</a></h3>
+  <p{% if g.otra.barrio != s.barrio %} class="ojo"{% endif %}>{{ g.otra.barrio|default:"Barrio sin informar" }}{% if g.otra.barrio != s.barrio %}: es otro barrio, puede ser otra calle con el mismo nombre{% endif %}</p>
+  <p>{{ g.otra.nombre|default:"Sin nombre" }} · {{ g.otra.creada|date:"j M Y, H:i" }} · {{ g.otra.get_estado_display }}</p>
+  <p class="{% if g.mismo_telefono %}ojo{% endif %}">{% if g.mismo_telefono %}Mismo teléfono: probablemente es la misma persona.{% else %}Otro teléfono, o sin teléfono: llama antes de unirlas.{% endif %}</p>
+  <ul class="hechos">{% include "operacion/parciales/riesgos.html" with r=g.otra.riesgos %}</ul>
+  <div class="par">
+    <form method="post" action="{% if g.queda.pk == s.pk %}{% url 'decidir_repetida' g.otra.pk %}{% else %}{% url 'decidir_repetida' s.pk %}{% endif %}">{% csrf_token %}<input type="hidden" name="otra" value="{{ g.queda.pk }}"><button class="principal ancho" name="decision" value="unir">Es la misma</button></form>
+    <form method="post" action="{% url 'decidir_repetida' s.pk %}">{% csrf_token %}<input type="hidden" name="otra" value="{{ g.otra.pk }}"><button class="ancho" name="decision" value="distintas">Son distintas</button></form>
+  </div>
+  <p class="ayuda">Si las unes, queda la del {{ g.queda.creada|date:"j M, H:i" }} con los riesgos de ambas. Se puede deshacer.</p>
+</article>
+{% endfor %}</section>
+{% endif %}
+{% with unidas=s.repetidas.all %}{% if unidas %}
+<h2 class="sub">Unidas a esta</h2>
+<ul class="unidas">{% for u in unidas %}<li><span><a href="{% url 'solicitud' u.pk %}">{{ u.nombre|default:"Sin nombre" }}</a>, {{ u.creada|date:"j M, H:i" }}</span><form method="post" action="{% url 'decidir_repetida' s.pk %}">{% csrf_token %}<input type="hidden" name="otra" value="{{ u.pk }}"><button name="decision" value="separar">Separar</button></form></li>{% endfor %}</ul>
+{% endif %}{% endwith %}
+{% include "operacion/parciales/historial.html" with con_orden=True %}
+{% endblock %}

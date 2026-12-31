@@ -121,7 +121,8 @@ def test_adaptador_convierte_toda_falla(respuesta):
 
 def test_el_nucleo_no_depende_de_nadie():
     raiz = Path(__file__).parent.parent / "nucleo"
-    permitidos = {"nucleo", "dataclasses", "datetime", "enum", "collections", "typing"}
+    permitidos = {"nucleo", "dataclasses", "datetime", "enum", "collections", "typing",
+                  "itertools", "re", "unicodedata"}
     for archivo in raiz.glob("*.py"):
         for nodo in ast.walk(ast.parse(archivo.read_text())):
             modulos = [a.name for a in nodo.names] if isinstance(nodo, ast.Import) else \

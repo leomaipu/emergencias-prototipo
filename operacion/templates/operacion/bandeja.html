@@ -2,6 +2,7 @@
 {% block titulo %}Bandeja{% endblock %}
 {% block contenido %}
 <form id="filtro" method="get"></form>
+{% if importa %}<form id="traer" method="post" action="{% url 'importar' %}">{% csrf_token %}</form>{% endif %}
 <form class="bandeja" method="post" action="{% url 'planificar' %}">
   {% csrf_token %}
   <div class="titular">
@@ -15,6 +16,7 @@
       <noscript><button form="filtro">Filtrar</button></noscript>
     </div>
   </div>
+  {% if importa %}<p class="traer"><button form="traer">Traer solicitudes nuevas</button> <span>{% if ultima %}Última vez: {{ ultima.iniciada|date:"j M, H:i" }} · {{ ultima.get_estado_display|lower }}{% else %}Todavía no se ha importado.{% endif %}</span></p>{% endif %}
   {% include "operacion/parciales/lista.html" %}
   {% if solicitudes %}
   <div class="barra">
